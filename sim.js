@@ -85,9 +85,23 @@ export function poseAt(m, t, from) {
 export function mix(a, b, t) { const o = {}; for (const k in base) o[k] = lerp(a[k], b[k], t); return o; }
 export function runPose(ph, kind, back) { const s = Math.sin(ph), c = Math.cos(ph), b = kind === 'bandit', w = b ? 58 : 46; return P({ cr: (b ? 20 : 11) - Math.abs(s) * 5, ln: back ? -.06 : b ? .52 : .3, hx: b ? -10 + s * 5 : 18 + s * 4, hy: b ? -34 : -36, sa: b ? 192 : 30 + s * 5, th: b ? 0 : 1, ox: 22 * c, oy: -26, fa: c * w, fb: -c * w, ya: Math.max(0, -s) * 27, yb: Math.max(0, s) * 27 }); }
 
+// Stages: every fight on the road except the visit of a returning owner. After each fifth one the run is kept.
+export const STAGE = 5;
+export const stageOf = (plan, i) => plan.slice(0, i + 1).filter(w => !w.rev).length, stages = plan => plan.filter(w => !w.rev).length;
+/** Everything needed to stand here again. w: the last fight that was won. Returns null where nothing is kept. */
+export function snapshot(g, w) {
+  const done = stageOf(g.plan, w); if (w < 0 || done % STAGE || !done || !g.plan[w + 1]) return null; const h = g.host, s = g.foes.find(f => f.follow && f.weak && f.state !== 'dead');
+  return { stage: done + 1, wave: w, seed: g.seed, rev: g.rev, revDone: g.revDone || null, kind: h.kind, old: !!h.rev, own: h.kills, skill: { ...g.skill }, kills: g.kills, t: g.t, lineage: g.lineage.map(l => ({ ...l, used: { ...l.used } })), spare: s ? { kind: s.kind, old: !!s.rev } : null };
+}
+export function resume(s, king) {
+  const g = new Game(s.seed, s.rev, king), K = KIND[s.kind], x = g.plan[s.wave].x + 440; g.phase = 'play'; g.t = s.t; g.wave = s.wave; g.revDone = s.revDone; g.skill = { ...g.skill, ...s.skill }; g.kills = s.kills; g.lineage = s.lineage.map(l => ({ ...l, used: { ...l.used } })); g.sword.free = false;
+  const h = g.host = g.make(s.kind, x, true); h.kills = s.own; if (s.old) { h.rev = s.rev; h.hp = h.max = K.hp * 1.25; }
+  if (s.spare) { const f = g.make(s.spare.kind, x - 200, false); f.dir = 1; if (s.spare.old) f.rev = s.rev; f.weak = f.follow = true; f.hp = f.max * .12; f.wcd = 4; f.ease = g.plan[s.wave].ease; f.skills = []; g.foes.push(f); } return g;
+}
+
 let uid = 0;
 export class Game {
-  constructor(seed = 1, rev = null, king = FIRST_KING) { this.rev = rev; this.king = king; this.shots = []; this.rolls = ROLL.max; this.rollT = 0; this.rollGap = 0; this.r = seed >>> 0 || 1; this.events = []; this.t = 0; this.stop = 0; this.slow = 0; this.slowK = 1; this.phase = 'title'; this.foes = []; this.bodies = []; this.wave = -1; this.fight = false; this.kills = 0; this.skill = { bandit: 0, knight: 0, spear: 0 }; this.cd = { bandit: 0, knight: 0, spear: 0 }; this.plan = makePlan(() => this.rnd(), rev); this.end = this.plan.at(-1).x + 560; this.lineage = []; this.host = this.make('farmer', -230, true); this.host.dir = 1; this.host.pose = P({ cr: 3, ln: .06, hx: 4, hy: -58, sa: 0, th: 0, ox: 2, oy: -60, fa: 14, fb: -14, hd: .12 }); this.sword = { x: 0, free: true }; this.cut = null; this.last = null; this.buf = { atk: 0, roll: 0, swap: 0, q: 0, r: 0, f: 0 }; this.best = 0; this.parries = 0; }
+  constructor(seed = 1, rev = null, king = FIRST_KING) { this.rev = rev; this.king = king; this.shots = []; this.rolls = ROLL.max; this.rollT = 0; this.rollGap = 0; this.r = this.seed = seed >>> 0 || 1; this.events = []; this.t = 0; this.stop = 0; this.slow = 0; this.slowK = 1; this.phase = 'title'; this.foes = []; this.bodies = []; this.wave = -1; this.fight = false; this.kills = 0; this.skill = { bandit: 0, knight: 0, spear: 0 }; this.cd = { bandit: 0, knight: 0, spear: 0 }; this.plan = makePlan(() => this.rnd(), rev); this.end = this.plan.at(-1).x + 560; this.lineage = []; this.host = this.make('farmer', -230, true); this.host.dir = 1; this.host.pose = P({ cr: 3, ln: .06, hx: 4, hy: -58, sa: 0, th: 0, ox: 2, oy: -60, fa: 14, fb: -14, hd: .12 }); this.sword = { x: 0, free: true }; this.cut = null; this.last = null; this.buf = { atk: 0, roll: 0, swap: 0, q: 0, r: 0, f: 0 }; this.best = 0; this.parries = 0; }
   rnd() { this.r = (this.r + 0x6D2B79F5) | 0; let t = Math.imul(this.r ^ this.r >>> 15, 1 | this.r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   say(type, o = {}) { this.events.push({ type, ...o }); }
   make(kind, x, host) { const K = KIND[kind]; return { id: ++uid, kind, x, dir: host ? 1 : -1, vx: 0, host, state: 'idle', t: 0, hp: host ? K.hp : K.foe.hp, max: host ? K.hp : K.foe.hp, bal: 0, balMax: host ? K.bal : K.foe.bal, balWait: 0, combo: 0, move: null, mt: 0, hit: null, inv: 0, ph: 0, pose: { ...POSE[K.idle] }, from: { ...POSE[K.idle] }, cd: .5 + this.rnd() * .6, queue: [], flash: 0, guardT: 9, seen: 0, look: this.rnd(), kills: 0, since: this.t }; }
