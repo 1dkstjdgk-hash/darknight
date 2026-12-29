@@ -4,25 +4,34 @@ const TAKES = { swing: [[0.0,0.286],[0.3198,0.286],[0.6394,0.282],[0.9557,0.24],
 /** Seconds one round of each piece lasts. Every file has PAD seconds of its other end on both sides, so going round is never heard. */
 const ROUND = { forest: 108.0, boss: 123.4286, hall: 92.0548, field: 234.115, end: 79.0338, wall: 120.0, 'amb-fire': 20.0, 'amb-wind': 20.0, 'amb-rain': 20.0, 'amb-hall': 20.0 }, PAD = .1;
 const PLACE = ['field', 'forest', 'wall', 'hall'], AIR = [['amb-fire', .13], ['amb-wind', .13], ['amb-rain', .16], ['amb-hall', .14]];
-/** How loud the whole game is. A third of the signal is heard as about half as loud. */
-const WHOLE = .32;
+/** Base loudness of effects and of music. A third of the signal is heard as about half as loud. */
+const BLOWS = .19, BACK = .12;
+/** Some recordings are softer than the rest: steps, and steel on steel. */
+const SOFT = { step: .33, block: .5, parry: .5, plate: .5, plateH: .35, take: .5, charged: .5 };
+/** What the player chose on the pause screen, 0 to 100. 50 is the loudness the game was made for. */
+const KEY = 'magum.sound', chosen = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { } const n = x => Number.isFinite(x) ? Math.min(100, Math.max(0, x)) : 50; return { music: n(v.music), fx: n(v.fx) }; })(), curve = v => Math.pow(v / 50, 1.7);
 const FULL = .8, LOUD = { field: 1, forest: 1.05, wall: .72, hall: 1, boss: .66, end: .8 };
-let ac = null, out, wet, bus, room, muted = false, sprite = null, raw = null, tune = '', air = '', calm = null;
+let ac = null, blows, back, out, wet, bus, room, muted = false, sprite = null, raw = null, tune = '', air = '', calm = null;
 const bank = {}, playing = {}, lastTake = {}, lastAt = {};
 const rnd = (a, b) => a + Math.random() * (b - a), url = n => new URL(`./snd/${n}`, import.meta.url);
 const load = n => fetch(url(n)).then(r => { if (!r.ok) throw Error(`${n} ${r.status}`); return r.arrayBuffer(); });
 /** The effects are fetched while the title is still showing. */
 export const early = () => raw ||= load('sfx.flac').catch(e => { raw = null; console.warn('sound', e); });
 export async function build(ctx) {
-  ac = ctx; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .14; out = ac.createGain(); out.gain.value = muted ? 0 : FULL; const whole = ac.createGain(); whole.gain.value = WHOLE; out.connect(lim); lim.connect(whole); whole.connect(ac.destination);
+  ac = ctx; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .14; out = ac.createGain(); out.gain.value = FULL; blows = ac.createGain(); back = ac.createGain(); out.connect(lim); lim.connect(blows); blows.connect(ac.destination); back.connect(ac.destination); level(0);
   const ir = ac.createBuffer(2, ac.sampleRate * 1.3, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let v = 0; for (let i = 0; i < q.length; i++) { v += ((Math.random() * 2 - 1) - v) * .35; q[i] = v * Math.pow(1 - i / q.length, 3.4); } } const rv = ac.createConvolver(); rv.buffer = ir; wet = ac.createGain(); wet.gain.value = .5; wet.connect(rv); rv.connect(out);
-  bus = ac.createGain(); room = ac.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 900; room.Q.value = .3; calm = ac.createGain(); calm.gain.value = .5; room.connect(calm); calm.connect(bus); bus.connect(out);
+  bus = ac.createGain(); room = ac.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 900; room.Q.value = .3; calm = ac.createGain(); calm.gain.value = .5; room.connect(calm); calm.connect(bus); bus.connect(back);
   for (let i = 0; i < 20 && !sprite; i++) { const b = await early(); if (b) sprite = await ac.decodeAudioData(b.slice(0)); else await new Promise(r => setTimeout(r, 3000)); }
 }
 export function start() { if (!ac) { build(new AudioContext()).catch(e => console.warn('sound', e)); document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume()); } ac.resume(); } // a hidden tab makes no sound
-export function mute() { muted = !muted; if (out) out.gain.setTargetAtTime(muted ? 0 : FULL, ac.currentTime, .03); return muted; }
+function level(soft = .03) { if (!ac) return; for (const [n, v] of [[blows, BLOWS * curve(chosen.fx)], [back, BACK * curve(chosen.music)]]) { const to = muted ? 0 : v; if (soft) n.gain.setTargetAtTime(to, ac.currentTime, soft); else n.gain.value = to; } }
+export function mute() { muted = !muted; level(); return muted; }
+export const volume = () => ({ ...chosen });
+/** which: 'music' or 'fx', v: 0 to 100. Kept in this browser. */
+export function setVolume(which, v) { chosen[which] = Math.min(100, Math.max(0, +v || 0)); level(); try { localStorage.setItem(KEY, JSON.stringify(chosen)); } catch { } }
 /** One take of a recording; never the same take twice in a row, and never quite the same height. */
 function hit(name, t, vol = 1, o = {}) {
+  vol *= SOFT[name] ?? 1;
   if (!sprite || t - (lastAt[name] ?? -9) < .028 && t >= lastAt[name]) return; lastAt[name] = t;
   const all = TAKES[name]; let i = Math.floor(Math.random() * all.length); if (all.length > 1 && i === lastTake[name]) i = (i + 1) % all.length; lastTake[name] = i;
   const s = ac.createBufferSource(), g = ac.createGain(), rate = (o.rate ?? 1) * rnd(.95, 1.05), [at, len] = all[i], real = Math.min(len, o.len ?? 9) / rate; s.buffer = sprite; s.playbackRate.value = rate; g.gain.setValueAtTime(vol * rnd(.9, 1), t); g.gain.setValueAtTime(vol * .9, t + real * .8); g.gain.linearRampToValueAtTime(0, t + real);
@@ -37,7 +46,7 @@ export const FX = {
   step: t => hit('step', t, .22, { rev: .1 }), roll: t => hit('roll', t, .34, { rev: .1 }), evade: t => hit('evade', t, .4),
   swing: (t, e) => e.heavy ? hit('swingH', t, .5) : hit('swing', t, .32),
   warn: (t, e) => e.red ? hit('warnR', t, .5) : hit('warn', t, .8, { rev: .1 }),
-  hit: (t, e) => { const r = 1 + Math.min(4, (e.n || 1) - 1) * .035; if (e.heavy) { duck(t, .35, .5); hit(e.metal ? 'plateH' : 'hitH', t, .95, { rate: r }); if (e.metal) hit('block', t, .7, { rate: .85 * r }); hit('landH', t, e.metal ? .25 : .45, { rev: 0 }); } else hit(e.metal ? 'plate' : 'hit', t, .72, { rate: r }); },
+  hit: (t, e) => { const r = 1 + Math.min(4, (e.n || 1) - 1) * .035; if (e.heavy) { duck(t, .35, .5); hit(e.metal ? 'plateH' : 'hitH', t, .95, { rate: r }); if (e.metal) hit('block', t, .7, { rate: .85 * r }); hit('landH', t, e.metal ? .14 : .45, { rev: 0 }); } else hit(e.metal ? 'plate' : 'hit', t, .72, { rate: r }); },
   ouch: (t, e) => { duck(t, .35, .6); hit(e.heavy ? 'ouchH' : 'ouch', t, .9); if (e.heavy) hit('landH', t, .6, { rev: 0 }); },
   land: (t, e) => e.hard ? hit('landH', t, .55) : hit('land', t, .3), block: t => hit('block', t, .7), parry: t => { duck(t, .25, .55); hit('parry', t, 1.5, { rev: .5 }); hit('plateH', t, .4, { rate: 1.15 }); },
   broken: t => { duck(t, .35, .5); hit('broken', t, .8); }, hostbroken: t => { duck(t, .3, .6); hit('broken', t, .8, { rate: .82 }); }, weak: t => { duck(t, .35, .5); hit('weak', t, .8); },
@@ -58,11 +67,11 @@ function fade(slot, n, vol, into, len) {
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + ROUND[n]; g.gain.setValueAtTime(0, ac.currentTime); g.gain.setTargetAtTime(vol, ac.currentTime, len / 3); s.connect(g); g.connect(into); s.onended = () => g.disconnect(); s.start(0, PAD); me.s = s; me.g = g; });
 }
 /** What is being heard now, for the tests. */
-export const heard = () => ({ tune, air, effects: !!sprite, on: playing.tune?.g ? +playing.tune.g.gain.value.toFixed(2) : 0, cut: room ? Math.round(room.frequency.value) : 0, kept: Object.keys(bank), muted, state: ac?.state });
+export const heard = () => ({ tune, air, effects: !!sprite, on: playing.tune?.g ? +playing.tune.g.gain.value.toFixed(2) : 0, cut: room ? Math.round(room.frequency.value) : 0, kept: Object.keys(bank), muted, loud: blows ? [+blows.gain.value.toFixed(3), +back.gain.value.toFixed(3)] : [], state: ac?.state });
 /** Called every frame. The same piece goes on through a whole place; between fights it only gets quiet and dull, as if heard from afar. */
 export function tick(fight, boss, place, phase) {
   if (!ac || muted && !tune) return; const over = phase === 'over' || phase === 'win', want = over ? 'end' : boss && (fight || tune === 'boss') ? 'boss' : PLACE[place], a = AIR[place];
   if (want !== tune) { tune = want; fade('tune', want, LOUD[want], room, over ? 3 : 1.6); for (const k of Object.keys(bank)) if (!k.startsWith('amb') && k !== want && k !== PLACE[place]) delete bank[k]; if (PLACE[place + 1]) fetch(url(`${PLACE[place + 1]}.mp3`)).catch(() => {}); }
-  if (a[0] !== air) { air = a[0]; fade('air', a[0], a[1], out, 3); }
+  if (a[0] !== air) { air = a[0]; fade('air', a[0], a[1], back, 3); }
   const near = fight || over, t = ac.currentTime; room.frequency.setTargetAtTime(near ? 18000 : 750, t, near ? .12 : .7); calm.gain.setTargetAtTime(near ? 1 : .55, t, near ? .1 : .8);
 }
