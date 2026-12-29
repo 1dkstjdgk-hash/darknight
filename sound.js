@@ -15,7 +15,7 @@ export async function build(ctx) {
   ac = ctx; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .14; out = ac.createGain(); out.gain.value = muted ? 0 : FULL; out.connect(lim); lim.connect(ac.destination);
   const ir = ac.createBuffer(2, ac.sampleRate * 1.3, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let v = 0; for (let i = 0; i < q.length; i++) { v += ((Math.random() * 2 - 1) - v) * .35; q[i] = v * Math.pow(1 - i / q.length, 3.4); } } const rv = ac.createConvolver(); rv.buffer = ir; wet = ac.createGain(); wet.gain.value = .5; wet.connect(rv); rv.connect(out);
   bus = ac.createGain(); room = ac.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 900; room.Q.value = .3; calm = ac.createGain(); calm.gain.value = .5; room.connect(calm); calm.connect(bus); bus.connect(out);
-  const b = await early(); if (b) sprite = await ac.decodeAudioData(b.slice(0));
+  for (let i = 0; i < 20 && !sprite; i++) { const b = await early(); if (b) sprite = await ac.decodeAudioData(b.slice(0)); else await new Promise(r => setTimeout(r, 3000)); }
 }
 export function start() { if (!ac) { build(new AudioContext()).catch(e => console.warn('sound', e)); document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume()); } ac.resume(); } // a hidden tab makes no sound
 export function mute() { muted = !muted; if (out) out.gain.setTargetAtTime(muted ? 0 : FULL, ac.currentTime, .03); return muted; }
@@ -49,10 +49,11 @@ export const FX = {
 };
 export function play(e) { if (ac && !muted && FX[e.type]) FX[e.type](ac.currentTime + .001, e); }
 /** Reads a piece only when it is needed. Only this place's piece and the one being heard stay in memory; the next place is just fetched ahead. */
-const piece = n => bank[n] ||= load(`${n}.mp3`).then(b => ac.decodeAudioData(b)).catch(e => { console.warn('sound', e); setTimeout(() => { delete bank[n]; }, 5000); return null; });
+const piece = n => bank[n] ||= load(`${n}.mp3`).then(b => ac.decodeAudioData(b)).catch(e => { console.warn('sound', e); delete bank[n]; return null; });
 function fade(slot, n, vol, into, len) {
   const old = playing[slot]; playing[slot] = null; if (old) { old.gone = true; if (old.g) { old.g.gain.setTargetAtTime(0, ac.currentTime, len / 3); old.s.stop(ac.currentTime + len * 1.7); } } if (!n) return;
-  const me = playing[slot] = { n }; piece(n).then(b => { if (me.gone) return; if (!b) { if (playing[slot] === me) { playing[slot] = null; if (slot === 'tune') tune = ''; else air = ''; } return; } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + ROUND[n]; g.gain.setValueAtTime(0, ac.currentTime); g.gain.setTargetAtTime(vol, ac.currentTime, len / 3); s.connect(g); g.connect(into); s.onended = () => g.disconnect(); s.start(0, PAD); me.s = s; me.g = g; });
+  const me = playing[slot] = { n }; piece(n).then(b => { if (me.gone) return; if (!b) { setTimeout(() => { if (me.gone) return; playing[slot] = null; if (slot === 'tune') tune = ''; else air = ''; }, 6000); return; } // could not be read: try again a little later
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + ROUND[n]; g.gain.setValueAtTime(0, ac.currentTime); g.gain.setTargetAtTime(vol, ac.currentTime, len / 3); s.connect(g); g.connect(into); s.onended = () => g.disconnect(); s.start(0, PAD); me.s = s; me.g = g; });
 }
 /** What is being heard now, for the tests. */
 export const heard = () => ({ tune, air, effects: !!sprite, on: playing.tune?.g ? +playing.tune.g.gain.value.toFixed(2) : 0, cut: room ? Math.round(room.frequency.value) : 0, kept: Object.keys(bank), muted, state: ac?.state });
