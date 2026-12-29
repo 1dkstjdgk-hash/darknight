@@ -4,6 +4,8 @@ All of them come from https://opengameart.org and were cut, layered and levelled
 Music
   field   Orchestral Battle Theme (Qazijamjam)  Emma_MA                 https://opengameart.org/content/qazijamjam-orchestral-battle-theme
   forest  Determined Pursuit                    Emma_MA                 https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+  city    To Battle                             Umplix                  https://opengameart.org/content/to-battle
+  estate  The Final Battle                      skrjablin               https://opengameart.org/content/the-final-battle
   wall    Laments of the War                    Cethiel                 https://opengameart.org/content/laments-of-the-war
   hall    Battle Theme A                        cynicmusic              https://opengameart.org/content/battle-theme-a
   boss    Boss Battle Music                     SubspaceAudio (Juhani Junkala)  https://opengameart.org/content/boss-battle-music
@@ -17,7 +19,6 @@ Places
 
 Effects (sfx.flac holds all of them in one file)
   37 Hits/Punches                              Independent.nu            https://opengameart.org/content/37-hitspunches
-  8 Wet Squish/Slurp Impacts                   Independent.nu            https://opengameart.org/content/8-wet-squish-slurp-impacts
   5 Break/Crunch Impacts                       Independent.nu            https://opengameart.org/content/5-break-crunch-impacts
   20 Sword Sound Effects                       StarNinjas                https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
   10 Impact/Shield Blocks                      StarNinjas                https://opengameart.org/content/10-impactshield-blocks

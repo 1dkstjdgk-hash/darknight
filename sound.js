@@ -1,16 +1,17 @@
 // Real recordings and orchestral pieces (all CC0, see snd/CREDITS.txt). Nothing plays before start() is called by a real click.
 /** Where each recording sits inside snd/sfx.flac: [start, length] in seconds, several takes per name. */
-const TAKES = { swing: [[0.0,0.286],[0.3198,0.286],[0.6394,0.282],[0.9557,0.24],[1.23,0.271]], swingH: [[1.5354,0.463],[2.0323,0.448],[2.514,0.383]], hit: [[2.9307,0.309],[3.274,0.307],[3.6153,0.304],[3.9529,0.309]], hitH: [[4.6407,0.589],[5.2634,0.611],[5.9088,0.588]], plate: [[6.5305,0.329],[7.3082,0.389]], plateH: [[8.1165,0.727],[8.8772,0.767],[9.6782,0.726]], ouch: [[10.4383,0.45],[10.9219,0.438],[11.3937,0.428]], ouchH: [[11.8561,0.532],[12.4219,0.518]], block: [[12.9742,0.313],[13.3216,0.303],[13.6585,0.3]], parry: [[13.9923,0.985],[15.0117,0.974],[16.0193,0.954]], broken: [[17.0078,0.862],[17.904,0.783]], execute: [[18.7209,1.001],[19.7561,1.0]], land: [[20.7899,0.295],[21.1188,0.284]], landH: [[21.4369,0.41]], step: [[21.8807,0.181],[22.0956,0.182],[22.3112,0.179],[22.524,0.184]], roll: [[22.7422,0.422]], warn: [[23.1984,0.219]], warnR: [[23.4511,0.74]], learn: [[24.2252,1.219]], gong: [[25.4784,2.326]], grab: [[27.8382,1.476]], take: [[29.348,1.013]], betray: [[30.3955,0.756]], weak: [[31.1856,0.768]], drum: [[31.9875,0.945],[32.9669,1.095]], thunder: [[34.0961,3.951]], boom: [[38.0813,1.273]], roar: [[39.3879,1.977]], evade: [[41.3986,0.387]], no: [[41.8201,0.188]], charged: [[42.0426,0.662]], chain: [[42.7388,0.681],[43.4542,0.609]] };
+const TAKES = { swing: [[0.0,0.286],[0.3198,0.286],[0.6394,0.282],[0.9557,0.24],[1.23,0.271]], swingH: [[1.5354,0.463],[2.0323,0.448],[2.514,0.383]], hit: [[2.9307,0.214],[3.1788,0.217],[3.4295,0.211],[3.675,0.214],[3.9228,0.216]], hitH: [[4.1725,0.477],[4.6838,0.433],[5.1505,0.485]], plate: [[5.6694,0.329],[6.0327,0.38],[6.4471,0.389],[6.8702,0.351]], plateH: [[7.2554,0.727],[8.0161,0.767],[8.8171,0.726]], ouch: [[9.5772,0.34],[9.9509,0.334],[10.319,0.321]], ouchH: [[10.6739,0.532],[11.2399,0.52]], block: [[11.7944,0.313],[12.1417,0.303],[12.4786,0.3]], parry: [[12.8124,0.985],[13.8318,0.974],[14.8394,0.954]], broken: [[15.8279,0.862],[16.7241,0.783]], execute: [[17.541,0.569],[18.1437,0.557]], land: [[18.7343,0.295],[19.0632,0.284]], landH: [[19.3812,0.41]], step: [[19.8251,0.181],[20.0399,0.182],[20.2556,0.179],[20.4684,0.184]], roll: [[20.6865,0.422]], warn: [[21.1428,0.219]], warnR: [[21.3954,0.74]], learn: [[22.1696,1.219]], gong: [[23.4228,2.326]], grab: [[25.7826,1.476]], take: [[27.2923,1.013]], betray: [[28.3398,0.756]], weak: [[29.1299,0.775]], drum: [[29.9393,0.945],[30.9187,1.095]], thunder: [[32.0479,3.951]], boom: [[36.0331,1.273]], roar: [[37.3397,1.977]], evade: [[39.3504,0.387]], no: [[39.7719,0.188]], charged: [[39.9944,0.662]], chain: [[40.6906,0.681],[41.406,0.609]] };
 /** Seconds one round of each piece lasts. Every file has PAD seconds of its other end on both sides, so going round is never heard. */
-const ROUND = { forest: 108.0, boss: 123.4286, hall: 92.0548, field: 234.115, end: 79.0338, wall: 120.0, 'amb-fire': 20.0, 'amb-wind': 20.0, 'amb-rain': 20.0, 'amb-hall': 20.0 }, PAD = .1;
-const PLACE = ['field', 'forest', 'wall', 'hall'], AIR = [['amb-fire', .13], ['amb-wind', .13], ['amb-rain', .16], ['amb-hall', .14]];
+const ROUND = { forest: 108.0, boss: 123.4286, hall: 92.0548, field: 234.115, end: 79.0338, wall: 120.0, city: 82.5, estate: 82.4635, 'amb-fire': 20.0, 'amb-wind': 20.0, 'amb-rain': 20.0, 'amb-hall': 20.0 }, PAD = .1;
+/** By the number of the place, and the order in which the road goes through them. */
+const PLACE = ['field', 'forest', 'wall', 'hall', 'city', 'estate', 'city', 'estate', 'estate', 'city', 'forest'], ROAD = ['field', 'forest', 'city', 'wall', 'estate', 'hall'], AIR = [['amb-fire', .13], ['amb-wind', .13], ['amb-rain', .16], ['amb-hall', .14], ['amb-wind', .08], ['amb-wind', .17], ['amb-hall', .14], ['amb-fire', .06], ['amb-hall', .1], ['amb-fire', .16], ['amb-wind', .1]];
 /** Base loudness of effects and of music. A third of the signal is heard as about half as loud. */
 const BLOWS = .19, BACK = .12;
 /** Some recordings are softer than the rest: steps, and steel on steel. */
 const SOFT = { step: .33, block: .5, parry: .5, plate: .5, plateH: .35, take: .5, charged: .5 };
 /** What the player chose on the pause screen, 0 to 100. 50 is the loudness the game was made for. */
 const KEY = 'magum.sound', chosen = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { } const n = x => Number.isFinite(x) ? Math.min(100, Math.max(0, x)) : 50; return { music: n(v.music), fx: n(v.fx) }; })(), curve = v => Math.pow(v / 50, 1.7);
-const FULL = .8, LOUD = { field: 1, forest: 1.05, wall: .72, hall: 1, boss: .66, end: .8 };
+const FULL = .8, LOUD = { city: .72, estate: 1.2, field: 1, forest: 1.05, wall: .72, hall: 1, boss: .66, end: .8 };
 let ac = null, blows, back, out, wet, bus, room, muted = false, sprite = null, raw = null, tune = '', air = '', calm = null;
 const bank = {}, playing = {}, lastTake = {}, lastAt = {};
 const rnd = (a, b) => a + Math.random() * (b - a), url = n => new URL(`./snd/${n}`, import.meta.url);
@@ -40,7 +41,7 @@ function hit(name, t, vol = 1, o = {}) {
 }
 /** The music steps back for a moment, so a heavy blow stands alone. */
 const duck = (t, to, len) => { bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(to, t, .012); bus.gain.setTargetAtTime(1, t + .09, len / 2.5); };
-const PLATE = new Set(['knight', 'captain', 'king']);
+const PLATE = new Set(['knight', 'baronet', 'captain', 'baron', 'marquess', 'duke', 'king', 'emperor']);
 /** What is heard for each thing that happens in the game. */
 export const FX = {
   step: t => hit('step', t, .22, { rev: .1 }), roll: t => hit('roll', t, .34, { rev: .1 }), evade: t => hit('evade', t, .4),
@@ -54,7 +55,7 @@ export const FX = {
   traded: (t, e) => FX.execute(t, { f: e.old }), die: t => hit('land', t + .3, .4), fall: t => { duck(t, .3, 1.2); hit('landH', t, .7); hit('drum', t + .05, .6, { rate: .8, rev: .6 }); },
   betray: t => { duck(t, .25, .9); hit('betray', t, .75, { rev: .5 }); }, take: t => { hit('take', t, .85, { rev: .4 }); hit('drum', t, .22); }, host: t => hit('drum', t, .5, { rate: .9, rev: .6 }),
   charged: t => hit('charged', t, .65), drag: t => hit('chain', t, .5), awe: t => { duck(t, .4, .8); hit('drum', t, .6, { rate: .85, rev: .6 }); },
-  more: t => { hit('drum', t, .38); hit('drum', t + .2, .48); }, wave: t => { hit('drum', t, .45); hit('drum', t + .24, .38); hit('drum', t + .48, .58, { rate: .9, rev: .5 }); }, phase: t => { duck(t, .3, 1); hit('drum', t, .6, { rate: .8, rev: .6 }); hit('gong', t, .4); },
+  tell: t => { hit('warnR', t, .34, { rate: .8 }); hit('drum', t, .3, { rate: 1.1 }); }, hire: t => { hit('chain', t, .3, { rate: 1.7 }); hit('drum', t + .1, .3); }, more: t => { hit('drum', t, .38); hit('drum', t + .2, .48); }, wave: t => { hit('drum', t, .45); hit('drum', t + .24, .38); hit('drum', t + .48, .58, { rate: .9, rev: .5 }); }, phase: t => { duck(t, .3, 1); hit('drum', t, .6, { rate: .8, rev: .6 }); hit('gong', t, .4); },
   roar: t => { duck(t, .3, 1.1); hit('roar', t, .8, { rev: .5 }); hit('drum', t, .7, { rate: .85 }); }, thunder: t => hit('thunder', t + .35, .5, { rev: 0 }), boom: t => { duck(t, .3, .7); hit('boom', t, .95); }, grab: t => { duck(t, .3, 1.2); hit('grab', t, .7, { rev: .6 }); },
   learn: t => hit('learn', t + .1, .45), avenged: t => hit('gong', t + .2, .5, { rev: .5 }), clear: t => hit('gong', t, .22, { rate: 1.2 }), over: t => { hit('gong', t, .7, { rate: .75, rev: .6 }); }, win: t => { hit('drum', t, .55, { rev: .6 }); hit('gong', t + .3, .7, { rev: .6 }); }, mend: () => {}, noroll: t => hit('no', t, .3, { rate: .85, rev: 0 }), no: t => hit('no', t, .3, { rev: 0 }),
 };
@@ -71,7 +72,7 @@ export const heard = () => ({ tune, air, effects: !!sprite, on: playing.tune?.g 
 /** Called every frame. The same piece goes on through a whole place; between fights it only gets quiet and dull, as if heard from afar. */
 export function tick(fight, boss, place, phase) {
   if (!ac || muted && !tune) return; const over = phase === 'over' || phase === 'win', want = over ? 'end' : boss && (fight || tune === 'boss') ? 'boss' : PLACE[place], a = AIR[place];
-  if (want !== tune) { tune = want; fade('tune', want, LOUD[want], room, over ? 3 : 1.6); for (const k of Object.keys(bank)) if (!k.startsWith('amb') && k !== want && k !== PLACE[place]) delete bank[k]; if (PLACE[place + 1]) fetch(url(`${PLACE[place + 1]}.mp3`)).catch(() => {}); }
+  if (want !== tune) { tune = want; fade('tune', want, LOUD[want], room, over ? 3 : 1.6); for (const k of Object.keys(bank)) if (!k.startsWith('amb') && k !== want && k !== PLACE[place]) delete bank[k]; const ahead = ROAD[ROAD.indexOf(PLACE[place]) + 1]; if (ahead) fetch(url(`${ahead}.mp3`)).catch(() => {}); }
   if (a[0] !== air) { air = a[0]; fade('air', a[0], a[1], back, 3); }
   const near = fight || over, t = ac.currentTime; room.frequency.setTargetAtTime(near ? 18000 : 750, t, near ? .12 : .7); calm.gain.setTargetAtTime(near ? 1 : .55, t, near ? .1 : .8);
 }
