@@ -1,0 +1,30 @@
+Every sound and every piece of music in this folder is CC0 (public domain): free to use in a paid game, no credit required.
+All of them come from https://opengameart.org and were cut, layered and levelled for this game.
+
+Music
+  field   Orchestral Battle Theme (Qazijamjam)  Emma_MA                 https://opengameart.org/content/qazijamjam-orchestral-battle-theme
+  forest  Determined Pursuit                    Emma_MA                 https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+  wall    Laments of the War                    Cethiel                 https://opengameart.org/content/laments-of-the-war
+  hall    Battle Theme A                        cynicmusic              https://opengameart.org/content/battle-theme-a
+  boss    Boss Battle Music                     SubspaceAudio (Juhani Junkala)  https://opengameart.org/content/boss-battle-music
+  end     Village Ruins                         isaiah658               https://opengameart.org/content/village-ruins
+
+Places
+  amb-fire  Fireplace Sound Loop        PagDev        https://opengameart.org/content/fireplace-sound-loop
+  amb-wind  Mild Wind Background Noise  Bashar3A      https://opengameart.org/content/mild-wind-background-noise
+  amb-rain  Rain (Loopable)             Ylmir         https://opengameart.org/content/rain-loopable
+  amb-hall  Loopable Dungeon Ambience   JaggedStone   https://opengameart.org/content/loopable-dungeon-ambience
+
+Effects (sfx.flac holds all of them in one file)
+  37 Hits/Punches                              Independent.nu            https://opengameart.org/content/37-hitspunches
+  8 Wet Squish/Slurp Impacts                   Independent.nu            https://opengameart.org/content/8-wet-squish-slurp-impacts
+  5 Break/Crunch Impacts                       Independent.nu            https://opengameart.org/content/5-break-crunch-impacts
+  20 Sword Sound Effects                       StarNinjas                https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  10 Impact/Shield Blocks                      StarNinjas                https://opengameart.org/content/10-impactshield-blocks
+  Fantasy Weapons and Apparel SFX Library      Vehicle                   https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+  Swish: Bamboo Stick Weapon Swhoshes          qubodup                   https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes
+  Punch                                        qubodup                   https://opengameart.org/content/punch
+  80 CC0 RPG SFX                               rubberduck                https://opengameart.org/content/80-cc0-rpg-sfx
+  100 CC0 SFX                                  rubberduck                https://opengameart.org/content/100-cc0-sfx
+  100 CC0 SFX #2                               rubberduck                https://opengameart.org/content/100-cc0-sfx-2
+  Cinematic Percussion Loop (war drum)         Marwan Antonios           https://opengameart.org/content/cinematic-percussion-loop

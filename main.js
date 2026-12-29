@@ -37,7 +37,7 @@ function keep(w) { const s = snapshot(game, w); if (!s || TEST()) return; try { 
 const comingBack = () => game.from && !game.lineage.slice(game.from - 1).some(l => l.end === 'traded') && loadRev() || revenant(game);
 const dropStages = () => { try { localStorage.removeItem(KEY3); } catch { } };
 function saveKing(v) { try { localStorage.setItem(KEY2, JSON.stringify(v)); } catch { } }
-const auto = Q.has('auto') ? +Q.get('auto') || .7 : 0;
+const auto = Q.has('auto') ? +Q.get('auto') || .7 : 0; if (!auto) snd.early();
 function reset(from) { game = from ? resume(from, loadKing()) : new Game(+Q.get('seed') || (Math.random() * 1e9 | 0) + 1, loadRev(), loadKing()); heir = null; game.from = from ? from.lineage.length : 0; keptAt = from ? from.stage : 0; keptT = 0; picks = null; $('#from').classList.remove('on'); cast.length = 0; kick = { x: 0, y: 0, vx: 0, vy: 0 }; flashT = 0; finT = 0; saved = false; next = null; st = {}; parts = []; veil = 0; place = 0; frozen = null; trails.clear(); rings = []; ghosts = []; ink = []; fly = null; said = {}; endT = 0; hpShow = bossShow = 1; for (const s of ['#end', '#last', '#boss', '#hint', '#msg', '#sub']) $(s).classList.remove('on'); }
 /** The places a run can start from: always the beginning, then every kept stage. */
 function offer(at) { const S = Object.values(loadStages()).sort((a, b) => a.stage - b.stage); picks = [null, ...S]; $('#from').className = `ui on ${at}`; $('#from').innerHTML = picks.map((s, i) => { const n = s ? Object.values(s.skill).filter(Boolean).length : 0; return `<button data-from="${i}"><kbd>${i + 1}</kbd><b class="brush">${s ? `스테이지 ${s.stage}` : '처음부터'}</b><span>${s ? `${KIND[s.kind].name}${n ? `, 기술 ${n}개` : ''}` : '노예'}</span></button>`; }).join(''); }
