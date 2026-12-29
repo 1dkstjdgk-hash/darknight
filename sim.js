@@ -67,6 +67,8 @@ export function makePlan(rnd, rev) {
 // OWN: a body rests less after the skill that is its own.
 // ROLL: two rolls, each comes back in `back` seconds, one after the other; untouchable for the first `safe` seconds; `gap` before the next one.
 export const ROLL = { max: 2, back: 1.5, safe: .22, gap: .15 };
+// MEND: how much of the owner's life comes back by itself after every fight.
+export const MEND = { part: 1, speed: .5 };
 export const OWN = .6, HEAL = .15, REACH = 235, STEP = 880, REV_AT = { farmer: 4, bandit: 7, spear: 11, knight: 15, captain: 19, king: 19 };
 /** Who sits on the throne next: the body that was held when the last king fell. */
 export function nextKing(g) { const l = g.lineage.at(-1); return { n: g.king.n + 1, kind: l.kind, kills: g.kills, skills: Object.keys(g.skill).filter(k => g.skill[k]) }; }
@@ -137,7 +139,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
   spawn(w, squad, late) { let l = 0, q = 0; squad.forEach((k, i) => { const back = squad.length > 1 && i % 2 === 1, d = back ? -(late ? 640 : 520) - 90 * l++ : (late ? 640 : 450) + 110 * q++; const f = this.make(w.king ? this.king.kind : k, clamp(late ? this.host.x + d * (this.rnd() < .5 && !back ? -1 : 1) : w.x + d, w.x - 900, w.x + 900), false); f.dir = Math.sign(this.host.x - f.x) || 1; f.ease = w.ease || 1; if (!w.rev && !w.king) f.hp = f.max *= TOUGH[w.zone]; if (w.rev) this.wake(f); if (w.king) { this.crown(f); f.x = this.end + 118; f.state = 'throne'; f.pose = { ...POSE.sit }; f.dir = -1; } if (k === 'captain' && !w.king) { f.lives = 2; f.phase = 1; f.skills = ['knight']; f.scd = 4; f.ease *= .95; } this.foes.push(f); }); }
   waves() {
     const h = this.host, live = this.foes.filter(f => this.active(f)).length; if (!this.fight) { const w = this.plan[this.wave + 1]; if (w && h.x > w.x - 180) { this.wave++; this.fight = true; w.left = w.squads.slice(1); this.spawn(w, w.squads[0]); this.say('wave', { n: this.wave, king: w.king ? this.king : null, rev: w.rev ? this.rev : null }); } else if (!w && h.x > this.end) this.win(); }
-    else { const w = this.plan[this.wave]; if (w.left?.length && live <= 1) { this.spawn(w, w.left.shift(), true); this.say('more', {}); } else if (!live) { this.fight = false; this.shots = []; const weak = this.foes.filter(f => f.weak && f.state !== 'dead').sort((a, b) => KIND[b.kind].rank - KIND[a.kind].rank || Math.abs(a.x - h.x) - Math.abs(b.x - h.x)); weak.forEach((f, i) => { f.follow = i === 0; }); this.say('clear', { n: this.wave, spare: weak[0] || null, boss: w.boss }); } }
+    else { const w = this.plan[this.wave]; if (w.left?.length && live <= 1) { this.spawn(w, w.left.shift(), true); this.say('more', {}); } else if (!live) { this.fight = false; this.shots = []; if (!w.king) { this.mend = MEND.part; if (h.hp < h.max) this.say('mend'); } const weak = this.foes.filter(f => f.weak && f.state !== 'dead').sort((a, b) => KIND[b.kind].rank - KIND[a.kind].rank || Math.abs(a.x - h.x) - Math.abs(b.x - h.x)); weak.forEach((f, i) => { f.follow = i === 0; }); this.say('clear', { n: this.wave, spare: weak[0] || null, boss: w.boss }); } }
     // Only one marked foe follows; the others are left where they lie.
     if (!this.fight) for (const f of this.foes) if (f.weak && f.state !== 'dead' && !f.follow && Math.abs(f.x - h.x) > 560) { this.set(f, 'dead'); f.t = 0; }
     // Nobody ends up where the owner cannot go.
@@ -157,6 +159,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     for (const k in this.buf) this.buf[k] = Math.max(0, this.buf[k] - dt);
     if (this.buf.swap > 0) { this.buf.swap = 0; const f = this.pick(); if (f && h.state !== 'broken') { this.betray(f, false); return; } else this.say('no', { why: h.state === 'broken' ? 'self' : this.foes.some(e => e.state === 'broken' && e.lives > 1) ? 'boss' : this.foes.some(e => this.open(e)) ? 'far' : 'strong' }); }
     const free = h.state === 'idle' || h.state === 'guard' || h.state === 'move' && h.mt > h.move.next || h.state === 'parry' && h.t > .12, cancel = h.state === 'move' && h.mt < h.move.hit[0] * .55 || h.state === 'move' && h.mt > h.move.hit[1] + .03;
+    if (this.mend > 0) { const q = Math.min(this.mend, MEND.speed * dt); this.mend -= q; h.hp = Math.min(h.max, h.hp + h.max * q); if (h.hp >= h.max) this.mend = 0; }
     this.rollGap = Math.max(0, this.rollGap - dt); if (this.rolls < ROLL.max && (this.rollT += dt) >= ROLL.back) { this.rolls++; this.rollT = 0; }
     if (inp.roll && !this.rolls) this.say('noroll');
     if (this.buf.roll > 0 && this.rolls && !this.rollGap && (free || cancel)) { this.buf.roll = 0; this.rolls--; this.rollGap = .4 + ROLL.gap; this.set(h, 'roll'); h.dir = inp.mx ? Math.sign(inp.mx) : h.dir; h.from = { ...h.pose }; this.say('roll', { x: h.x }); }
