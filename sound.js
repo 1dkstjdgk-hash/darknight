@@ -4,6 +4,8 @@ const TAKES = { swing: [[0.0,0.286],[0.3198,0.286],[0.6394,0.282],[0.9557,0.24],
 /** Seconds one round of each piece lasts. Every file has PAD seconds of its other end on both sides, so going round is never heard. */
 const ROUND = { forest: 108.0, boss: 123.4286, hall: 92.0548, field: 234.115, end: 79.0338, wall: 120.0, 'amb-fire': 20.0, 'amb-wind': 20.0, 'amb-rain': 20.0, 'amb-hall': 20.0 }, PAD = .1;
 const PLACE = ['field', 'forest', 'wall', 'hall'], AIR = [['amb-fire', .13], ['amb-wind', .13], ['amb-rain', .16], ['amb-hall', .14]];
+/** How loud the whole game is. A third of the signal is heard as about half as loud. */
+const WHOLE = .32;
 const FULL = .8, LOUD = { field: 1, forest: 1.05, wall: .72, hall: 1, boss: .66, end: .8 };
 let ac = null, out, wet, bus, room, muted = false, sprite = null, raw = null, tune = '', air = '', calm = null;
 const bank = {}, playing = {}, lastTake = {}, lastAt = {};
@@ -12,7 +14,7 @@ const load = n => fetch(url(n)).then(r => { if (!r.ok) throw Error(`${n} ${r.sta
 /** The effects are fetched while the title is still showing. */
 export const early = () => raw ||= load('sfx.flac').catch(e => { raw = null; console.warn('sound', e); });
 export async function build(ctx) {
-  ac = ctx; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .14; out = ac.createGain(); out.gain.value = muted ? 0 : FULL; out.connect(lim); lim.connect(ac.destination);
+  ac = ctx; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .14; out = ac.createGain(); out.gain.value = muted ? 0 : FULL; const whole = ac.createGain(); whole.gain.value = WHOLE; out.connect(lim); lim.connect(whole); whole.connect(ac.destination);
   const ir = ac.createBuffer(2, ac.sampleRate * 1.3, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let v = 0; for (let i = 0; i < q.length; i++) { v += ((Math.random() * 2 - 1) - v) * .35; q[i] = v * Math.pow(1 - i / q.length, 3.4); } } const rv = ac.createConvolver(); rv.buffer = ir; wet = ac.createGain(); wet.gain.value = .5; wet.connect(rv); rv.connect(out);
   bus = ac.createGain(); room = ac.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 900; room.Q.value = .3; calm = ac.createGain(); calm.gain.value = .5; room.connect(calm); calm.connect(bus); bus.connect(out);
   for (let i = 0; i < 20 && !sprite; i++) { const b = await early(); if (b) sprite = await ac.decodeAudioData(b.slice(0)); else await new Promise(r => setTimeout(r, 3000)); }
