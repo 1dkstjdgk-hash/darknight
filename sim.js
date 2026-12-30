@@ -159,6 +159,9 @@ export function makePlan(rnd, rev) {
 export const ROLL = { max: 2, back: 1.5, safe: .22, gap: .15 };
 // MEND: between fights the owner's life fills up by itself, this much of it a second.
 export const MEND = { speed: .5 };
+// SIGN: a blow shows on the weapon this long before it lands: one that can be blocked, one that must be rolled. A person needs .3 to .45 s to see it and choose.
+// LEAST: no blow lands sooner than this after the foe begins it: the first of a row, the next ones, one that must be rolled.
+export const SIGN = { block: .45, roll: .48 }, LEAST = { first: .48, next: .55, roll: .62 };
 export const OWN = .6, HEAL = .15, REACH = 235, STEP = 880, REV_AT = [6, 7, 16, 22, 27, 33, 38, 39, 43]; // by standing
 /** Those who would look out of place there wait where they belong: [after this many stages, place]. */
 const REV_HOME = { apprentice: [13], journeyman: [14], smith: [14], squire: [9], monk: [17], bishop: [19], archbishop: [32, 6], viscount: [34], king: [39, 8] };
@@ -211,7 +214,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
   set(f, s) { f.pat = null; f.late = 0; if (s !== 'dead' && s !== 'knock' && (f.air || f.h)) { f.air = false; f.h = 0; f.pose.rot = 0; f.pose.up = 0; } f.state = s; f.t = 0; f.move = null; f.hit = null; }
   /** One of a boss's own patterns: shown first, never the same one twice in a row. */
   scheme(f, D) { const all = PATTERN[f.king ? 'emperor' : f.kind].filter(p => p.on <= f.phase && p !== f.was && D < p.far); if (!all.length) return false; const p = all[Math.floor(this.rnd() * all.length)]; this.set(f, 'tell'); f.pat = f.was = p; f.queue = []; f.chain = 0; this.say('tell', { f }); return true; }
-  start(f, name) { const late = name.includes('~'), red = name.includes('!'); if (late || red) name = name.replace(/[~!]/g, ''); f.late = late ? LATE : 0; f.state = 'move'; f.t = 0; f.mt = 0; f.name = name; f.move = f.host && TRAIT[f.kind] && ways[f.kind][name] || MOVES[name]; if (red) f.move = { ...f.move, heavy: 1 }; f.ch = 0; f.again = 0; f.hit = new Set(); f.from = { ...f.pose }; f.swung = false; f.warned = false; f.gone2 = false; }
+  start(f, name) { const late = name.includes('~'), red = name.includes('!'); if (late || red) name = name.replace(/[~!]/g, ''); f.late = late ? LATE : 0; f.state = 'move'; f.t = 0; f.mt = 0; f.name = name; f.move = f.host && TRAIT[f.kind] && ways[f.kind][name] || MOVES[name]; if (red) f.move = { ...f.move, heavy: 1 }; f.ch = 0; f.again = 0; f.hit = new Set(); f.from = { ...f.pose }; f.swung = false; f.warned = false; f.sure = false; f.gone2 = false; }
   active(f) { return f.state !== 'dead' && !f.weak; }
   open(f) { return f.state !== 'dead' && f.state !== 'rise' && (f.weak || f.state === 'broken' && !(f.lives > 1) && !(f.lives && f.hp > f.max * CHUNK)); }
   /** The body the sword can move to: one whose stance is broken, or one that is nearly beaten and marked. Broken ones come first. */
@@ -226,7 +229,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
 
   begin() { this.phase = 'grab'; this.gt = 0; }
   update(real, inp) {
-    const B = this.buf; if (inp.atk) B.atk = .26; if (inp.roll) B.roll = .22; if (inp.swap) B.swap = .2; if (inp.q) B.q = .2; if (inp.r) B.r = .2; if (inp.f) B.f = .2; if (inp.guardEdge) this.host.guardT = 0; this.held = !!inp.hold;
+    const B = this.buf; if (inp.atk) B.atk = .26; if (inp.roll) B.roll = .32; if (inp.swap) B.swap = .2; if (inp.q) B.q = .2; if (inp.r) B.r = .2; if (inp.f) B.f = .2; if (inp.guardEdge) this.host.guardT = 0; this.held = !!inp.hold;
     for (const f of [this.host, ...this.foes]) { f.flash = Math.max(0, f.flash - real); f.flinch = Math.max(0, (f.flinch || 0) - real); }
     if (this.stop > 0) { this.stop -= real; return 0; }
     if (this.slow > 0) this.slow -= real; const dt = real * (this.slow > 0 ? this.slowK : 1); this.t += dt;
@@ -268,7 +271,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     const h = this.host, K = KIND[h.kind]; h.t += dt; h.inv = Math.max(0, h.inv - dt); h.guardT += dt; h.answer = Math.max(0, (h.answer || 0) - dt); h.balWait -= dt; if (h.balWait < 0) h.bal = Math.max(0, h.bal - 26 * dt);
     for (const k in this.buf) this.buf[k] = Math.max(0, this.buf[k] - dt);
     if (this.buf.swap > 0) { this.buf.swap = 0; const f = this.pick(); if (f && h.state !== 'broken') { this.betray(f, false); return; } else this.say('no', { why: h.state === 'broken' ? 'self' : this.foes.some(e => e.state === 'broken' && !this.open(e)) ? 'boss' : this.foes.some(e => this.open(e)) ? 'far' : 'strong' }); }
-    const free = h.state === 'idle' || h.state === 'guard' || h.state === 'move' && h.mt > h.move.next || h.state === 'parry' && h.t > .12, cancel = h.state === 'move' && (h.mt < h.move.hit[0] * .55 || h.ch > 0 && h.mt < h.move.hit[0]) || h.state === 'move' && h.mt > h.move.hit[1] + .03;
+    const free = h.state === 'idle' || h.state === 'guard' || h.state === 'move' && h.mt > h.move.next || h.state === 'parry' && h.t > .12, /* a roll or a block breaks off any cut, except while the blade passes */ cancel = h.state === 'move' && (h.mt > h.move.hit[1] + .03 || h.name !== 'kill' && (h.mt < h.move.hit[0] - .03 || h.ch > 0 && h.mt < h.move.hit[0] || h.mt > h.move.hit[0] + .05));
     if (!this.fight && this.wave >= 0 && !this.plan[this.wave].king) this.mend = 1 - h.hp / h.max;
     if (this.mend > 0) { const q = Math.min(this.mend, MEND.speed * dt); this.mend -= q; h.hp = Math.min(h.max, h.hp + h.max * q); if (h.hp >= h.max) this.mend = 0; }
     this.rollGap = Math.max(0, this.rollGap - dt); if (this.rolls < ROLL.max && (this.rollT += dt) >= ROLL.back) { this.rolls++; this.rollT = 0; }
@@ -276,13 +279,13 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     if (this.buf.roll > 0 && this.rolls && !this.rollGap && (free || cancel)) { this.buf.roll = 0; this.rolls--; this.rollGap = .4 + ROLL.gap; this.set(h, 'roll'); h.dir = inp.mx ? Math.sign(inp.mx) : h.dir; h.from = { ...h.pose }; this.say('roll', { x: h.x }); }
     else if (free && [['q', 'bandit'], ['r', 'knight'], ['f', 'spear']].some(([k, n]) => { if (!(this.buf[k] > 0) || !this.skill[n] || this.cd[n]) return false; this.buf[k] = 0; this.used(n); this.face(inp); this.start(h, SKILL[n].move); this.cd[n] = SKILL[n].cd * (GIVES[h.kind] === n ? OWN : 1) * (h.move.quick || 1); h.inv = SKILL[n].inv; if (h.move.ward) h.bal = 0; if (h.move.sly) for (const f of this.foes) if (this.active(f) && f.state !== 'move' && Math.abs(f.x - h.x) < 520) { f.cd = Math.max(f.cd, h.move.sly); f.queue = []; } return true; })) { }
     else if (this.buf.atk > 0 && free) { this.buf.atk = 0; this.face(inp); const b = this.prey(); if (b) { h.dir = Math.sign(b.x - h.x) || 1; this.start(h, 'kill'); h.victim = b; h.inv = 1; b.t = Math.min(b.t, 1); h.vx = (b.x - h.dir * 96 - h.x) * 5; } else if (h.answer > 0) { h.answer = 0; h.combo = 0; h.inv = Math.max(h.inv, .2); this.start(h, 'mr'); } else { h.combo = h.state === 'move' || h.t < .28 && h.combo ? h.combo % K.combo.length : 0; this.start(h, K.combo[h.combo]); h.combo++; } }
-    else if ((inp.guard || h.guardT < .16) && (h.state === 'idle' || cancel && h.mt > (h.move?.hit[1] ?? 0))) { this.set(h, 'guard'); }
+    else if ((inp.guard || h.guardT < .16) && (h.state === 'idle' || cancel && (h.mt > h.move.hit[1] || h.guardT < h.t))) { this.set(h, 'guard'); }
     if (h.state === 'move') { this.stepMove(h, dt); h.x += h.vx * dt; h.vx *= Math.exp(-7 * dt); return; }
     if (h.state === 'roll') { const q = h.t / .40; h.vx = h.dir * 640 * (1 - q * .72); h.x += h.vx * dt; h.inv = Math.max(h.inv, h.t < ROLL.safe ? .02 : 0); this.blend(h, { ...POSE.roll, rot: Math.min(1, q * 1.08) * 6.283 }, dt, 40); h.pose.rot = Math.min(1, q * 1.05) * 6.283; if (q >= 1) { h.pose.rot = 0; this.set(h, 'idle'); h.vx *= .4; } return; }
     if (h.state === 'hurt') { this.blend(h, h.pop || POSE.hurt, dt, 12); h.x += h.vx * dt; h.vx *= Math.exp(-8 * dt); if (h.t > .26) this.set(h, 'idle'); return; }
     if (h.state === 'broken') { this.blend(h, POSE.broken, dt, 14); h.x += h.vx * dt; h.vx *= Math.exp(-8 * dt); if (h.t > .9) { h.bal = 0; this.set(h, 'idle'); } return; }
     if (h.state === 'parry') { this.blend(h, POSE.parry, dt, 40); if (h.t > .2) this.set(h, inp.guard ? 'guard' : 'idle'); return; }
-    if (h.state === 'guard') { if (!inp.guard && h.guardT > .16) this.set(h, 'idle'); this.blend(h, POSE.guard, dt, 30); const n = this.near(h, 420); if (n) h.dir = Math.sign(n.x - h.x) || 1; h.x += inp.mx * 95 * dt; return; }
+    if (h.state === 'guard') { /* a short press holds until the announced blow has come */ if (!inp.guard && h.guardT > .16 && !(h.guardT < .55 && this.foes.some(f => f.state === 'move' && f.warned && !f.move.heavy && f.mt < f.move.hit[1] && Math.abs(f.x - h.x) < 340))) this.set(h, 'idle'); this.blend(h, POSE.guard, dt, 30); const n = this.near(h, 420); if (n) h.dir = Math.sign(n.x - h.x) || 1; h.x += inp.mx * 95 * dt; return; }
     const n = this.near(h, 330), v = inp.mx * K.run; h.vx = lerp(h.vx, v, 1 - Math.exp(-15 * dt)); h.x += h.vx * dt;
     if (inp.mx) { h.dir = Math.sign(inp.mx); h.ph += Math.abs(h.vx) * dt / 31; const old = Math.floor((h.ph - Math.abs(h.vx) * dt / 31) / Math.PI), now = Math.floor(h.ph / Math.PI); if (old !== now) this.say('step', { x: h.x }); this.blend(h, runPose(h.ph, h.kind), dt, 20); } else { if (n) h.dir = Math.sign(n.x - h.x) || 1; const b = Math.sin(this.t * 2.6) * 2.2; this.blend(h, { ...this.idle(h), cr: this.idle(h).cr + b, hy: this.idle(h).hy - b }, dt, 13); }
   }
@@ -291,10 +294,10 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
   near(h, R, side) { let b = null, d0 = R; for (const f of this.foes) { if (!this.active(f)) continue; if (side && Math.sign(f.x - h.x) !== Math.sign(side)) continue; const d = Math.abs(f.x - h.x); if (d < d0) { d0 = d; b = f; } } return b; }
 
   stepMove(f, dt) {
-    const m = f.move, wind = f.host ? 0 : KIND[f.kind].foe.wind * (f.phase > 1 ? .88 : 1) * (f.weak ? 1.5 : 1) * (['k2', 'b3', 'h2', 'c3', 'a2', 'g3'].includes(f.name) ? 1.35 : f.name === 'mr' ? .8 : f.move.skill ? 1.7 : f.name === 's3' || f.name === 'r3' ? 1.3 : 1) * (f.chain ? f.pat && f.move.heavy ? .95 : .45 : 1) + (f.late || 0), t0 = m.hit[0], total = t0 + wind; f.wt = (f.wt || 0) + dt; if (f.t <= dt * 1.01) f.wt = 0;
+    const m = f.move, wind = f.host ? 0 : KIND[f.kind].foe.wind * (f.phase > 1 ? .88 : 1) * (f.weak ? 1.5 : 1) * (['k2', 'b3', 'h2', 'c3', 'a2', 'g3'].includes(f.name) ? 1.35 : f.name === 'mr' ? .8 : f.move.skill ? 1.7 : f.name === 's3' || f.name === 'r3' ? 1.3 : 1) * (f.chain ? f.pat && f.move.heavy ? .95 : .45 : 1) + (f.late || 0), t0 = m.hit[0], total = f.host ? t0 : Math.max(t0 + wind, m.heavy ? LEAST.roll : f.chain ? LEAST.next : LEAST.first); f.wt = (f.wt || 0) + dt; if (f.t <= dt * 1.01) f.wt = 0;
     if (f.host && m.charge && this.held && f.mt < t0 && f.mt + dt >= t0 - .03 && f.ch < 1.5) { const c = f.ch; f.mt = t0 - .03; f.ch += dt; f.pose = poseAt(m, f.mt, f.from); f.pose.hx += Math.sin(f.ch * 70) * Math.min(1, f.ch / FULL) * 1.6; if (c < FULL && f.ch >= FULL) this.say('charged', { f }); return; }
-    f.mt += dt * (f.mt < t0 && wind ? t0 / total : (m.rate || 1) * (f.host && !m.skill && KIND[f.kind].rate || 1)); const left = (t0 - f.mt) * total / t0; if (f.pat && f.mt < t0 * .9) { const d = this.host.x - f.x, D = Math.abs(d), want = clamp(m.reach * .55, 84, 150); if (f.mt < t0 * .6) f.dir = Math.sign(d) || 1; if (f.name !== 'reap' && f.name !== 'dash' && D > want) f.x += f.dir * Math.min(450 * dt, D - want); }
-    if (!f.host && !f.warned && left < .27) { f.warned = true; this.say('warn', { f, red: !!m.heavy }); }
+    f.mt += dt * (f.mt < t0 && !f.host ? t0 / total : (m.rate || 1) * (f.host && !m.skill && KIND[f.kind].rate || 1)); const left = (t0 - f.mt) * total / t0; if (f.pat && f.mt < t0 * .9) { const d = this.host.x - f.x, D = Math.abs(d), want = clamp(m.reach * .55, 84, 150); if (f.mt < t0 * .6) f.dir = Math.sign(d) || 1; if (f.name !== 'reap' && f.name !== 'dash' && D > want) f.x += f.dir * Math.min(450 * dt, D - want); }
+    if (!f.host && left < .27) f.sure = true; if (!f.host && !f.warned && left < (m.heavy ? SIGN.roll : SIGN.block)) { f.warned = true; this.say('warn', { f, red: !!m.heavy }); }
     f.pose = poseAt(m, f.mt, f.from); if (f.mt >= t0 - .03 && !f.swung) { f.swung = true; f.vx += f.dir * m.step * (f.host ? 1 : 1.25); if (f.name === 'dash') f.vx = f.dir * (f.host ? m.far ? 2650 : 2100 : 1700); if (m.wave) this.shots.push({ x: f.x + f.dir * 70, dir: f.dir, t: 0, hit: new Set(), kind: f.kind, mine: { ...MOVES.reap, dmg: m.dmg * .7, bal: m.bal * .7, skill: m.skill }, by: f }); if (m.shot && !f.host) this.shots.push({ x: f.x + f.dir * 70, dir: f.dir, t: 0, hit: new Set(), kind: f.kind, ease: f.ease }); this.say('swing', { f, heavy: m.heavy }); }
     if (m.back && f.mt > m.hit[1] + .03 && !f.gone2 && f.hit.size) { f.gone2 = true; f.vx = -f.dir * 760; if (f.host) f.inv = Math.max(f.inv, .24); }
     if (f.name === 'dash' && f.mt > .25) f.vx *= Math.exp(-22 * dt);
@@ -319,7 +322,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     if (m.trip && !f.lives && !f.king && !f.rev && f.bal < f.balMax) { f.queue = []; f.chain = 0; this.set(f, 'knock'); f.dir = -a.dir; this.launch(f, 330, a.dir * 330); f.pose.rot = -.35; return; }
     const kb = I.push / KIND[f.kind].size * (light ? 1 : .55); f.vx = a.dir * kb; if (f.bal >= f.balMax) { this.crack(f); return; }
     f.press = (f.press || 0) + 1; if (f.lives) { if (m.heavy && f.state === 'idle') { this.set(f, 'hurt'); this.bend(f, I.pop); } else f.vx *= .5; if (f.press >= 3) { f.press = 0; f.cd = 0; f.angry = 1; } return; } // a boss is never thrown about
-    const armored = f.state === 'move' && (f.warned || !light) || (f.rev || f.lives) && !light || f.king;
+    const armored = f.state === 'move' && (f.sure || !light) || (f.rev || f.lives) && !light || f.king;
     if (armored && !(m.heavy && !f.rev)) { f.vx *= .5; if (!light && f.press >= 2) { f.press = 0; f.cd = 0; f.angry = 1; } return; }
     if (!light && !m.heavy) { f.vx *= .7; if (f.press >= 2) { f.press = 0; f.cd = 0; f.angry = 1; } return; }
     if (light && f.press >= 3 && !m.heavy && !I.lift) { f.press = 0; if (this.rnd() < .5) { this.set(f, 'hop'); f.vx = a.dir * 620; f.queue = []; f.cd = .12; f.angry = 1; this.say('roll', { x: f.x }); } else { const q = KIND[f.kind].foe.moves[1].split(' '); f.queue = []; f.chain = 1; f.dir = -a.dir; this.start(f, q[0]); f.queue = q.slice(1); } return; }
@@ -394,7 +397,7 @@ export function bot(g, st, dt, skill = .7, keep = true) {
   const h = g.host, i = { mx: 0, atk: 0, guard: 0, guardEdge: 0, roll: 0, swap: 0, q: 0, r: 0, f: 0, hold: 0 }; if ((st.h = (st.h || 0) - dt) > 0) i.hold = 1; if (g.last) { if (g.last.t > .5) i.swap = 1; return i; } if (g.phase !== 'play' || g.cut) return i; st.a = (st.a || 0) - dt; st.g = (st.g || 0) - dt;
   const act = g.foes.filter(f => g.active(f) && f.state !== 'rise'), weak = g.foes.filter(f => f.weak && f.state !== 'dead'), rank = f => KIND[f.kind].rank;
   const th = g.foes.find(f => f.state === 'move' && f.warned && f.mt < f.move.hit[0] && Math.abs(f.x - h.x) < (f.move.skill || f.move.shot ? 380 : 270)) || g.shots.find(s => !s.back && Math.sign(h.x - s.x) === s.dir && Math.abs(s.x - h.x) < 170);
-  const key = th && (th.hit || th); if (th && st.th !== key) { st.th = key; st.ok = g.rnd() < skill; st.g = .13; st.used = 0; } if (th && st.ok && st.g <= 0 && !st.used) { st.used = 1; if (th.move?.heavy) { i.roll = 1; i.mx = Math.sign(th.x - h.x); } else { i.guardEdge = 1; i.guard = 1; h.dir = Math.sign(th.x - h.x) || 1; } return i; }
+  const key = th && (th.hit || th); if (th && st.th !== key) { st.th = key; st.ok = g.rnd() < skill; st.g = .26 + g.rnd() * .16; st.used = 0; } if (th && st.ok && st.g <= 0 && !st.used) { st.used = 1; if (th.move?.heavy) { i.roll = 1; i.mx = Math.sign(th.x - h.x); } else { i.guardEdge = 1; i.guard = 1; h.dir = Math.sign(th.x - h.x) || 1; } return i; }
   const spare = weak.slice().sort((a, b) => rank(b) - rank(a))[0], near = g.pick(); if (near && !near.king && (rank(near) > rank(h) && (near.state === 'broken' || h.hp < h.max * .75) || h.hp < h.max * .25)) { st.w = (st.w || 0) + dt; if (st.w > .3) { i.swap = 1; st.w = 0; } return i; } st.w = 0;
   if (h.hp < h.max * .25 && spare && Math.abs(spare.x - h.x) > 200) { i.mx = Math.sign(spare.x - h.x); return i; }
   let n = act.length ? act.reduce((a, b) => Math.abs(b.x - h.x) < Math.abs(a.x - h.x) ? b : a) : null; if (!n) { const pr = g.prey(), ok = f => f && f.weak && !(keep && f === spare), kill = ok(pr) ? pr : weak.filter(f => ok(f) && Math.abs(f.x - h.x) < 520 && f.x > h.x - 60)[0]; if (kill) n = kill; else { if (g.foes.some(f => f.state === 'rise')) return i; i.mx = 1; return i; } }
