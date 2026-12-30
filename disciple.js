@@ -34,6 +34,12 @@ MOVES.rc = C(.50, [.08, .19], 205, 20, 22, 560, .32, [[.06, P({ cr: 44, ln: .7, 
 Object.assign(IMPACT, { som: { stop: .15, ang: 1.1, pop: 'hurtDown', push: 420, lift: 300 }, fl: { stop: .04, ang: .02, pop: 'hurt', push: 90 }, fin: { stop: .2, ang: -.3, pop: 'hurtUp', push: 640, lift: 420 }, br1: { stop: .11, ang: 0, pop: 'hurt', push: 330 }, br2: { stop: .16, ang: -1.2, pop: 'hurtUp', push: 150, lift: 620 }, br3: { stop: .19, ang: .06, pop: 'hurtUp', push: 380, lift: 340 }, rc: { stop: .09, ang: -.5, pop: 'hurtUp', push: 220, lift: 230 } });
 /** The soul comes in eight parts, one after every fifth fight. TIER: what the others see in me (0..3): body, number of cuts, light. */
 export const PARTS = 8, TIER = [0, 1, 1, 1, 2, 2, 2, 3, 3];
+/** What I am called: another name after every part of the soul, the last one once the sword master has fallen. */
+export const NAMES = ['일반인', '견습 검사', '검사', '숙련된 검사', '일류 검사', '고수', '검의 달인', '왕국 제일검', '제국 제일검', '소드마스터'];
+/** What I look like (figure.js): it changes at every second name, ten fights apart. */
+export const LOOKS = ['hero0', 'hero1', 'hero1', 'hero2', 'hero2', 'hero4', 'hero4', 'hero3', 'hero3', 'hero3'];
+/** The part of the soul a stretch of my life was lived with. Runs kept before the names came only know the kind. */
+export const partOf = l => l.part ?? [0, 1, 4, 7][+l.kind[4]] ?? 0;
 /** How many blows the sword can keep, how many of the cuts run on when the button is held, how long after me the soul cuts again (0: not yet) and how hard. */
 const CAP = [0, 1, 1, 1, 2, 2, 2, 3, 3], RUNS = [0, 0, 0, 1, 1, 2, 2, 2, 3], LAG = [0, 0, 0, 0, 0, 0, .15, .09, .09], ECHO = [0, 0, 0, 0, 0, 0, .32, .42, .42], RED = 2, DIVE = 3;
 /** How far a plain cut reaches, by TIER. */
@@ -202,7 +208,7 @@ export class Disciple extends Game {
   /** What was pressed before or during a scene does not happen after it. */
   quiet() { for (const k in this.buf) this.buf[k] = 0; }
   /** One more part of the soul is mine. */
-  grow(last) { const h = this.host; if (!last) { const was = h.kind; this.part++; h.kind = 'hero' + this.step; if (h.kind !== was) { const K = KIND[h.kind]; h.max = K.hp; h.balMax = K.bal; this.lineage.at(-1).t = this.t; this.lineage.at(-1).end = 'grown'; this.lineage.push({ kind: h.kind, kills: 0, t: 0 }); } } h.hp = h.max; h.bal = 0; h.combo = 0; this.mend = 0; this.soul = 0; this.hold(.12); this.say('accept', { part: this.part, last, f: h }); }
+  grow(last) { const h = this.host; if (!last) { const was = h.kind; this.part++; h.kind = 'hero' + this.step; if (h.kind !== was) { const K = KIND[h.kind]; h.max = K.hp; h.balMax = K.bal; } } this.lineage.at(-1).t = this.t; this.lineage.at(-1).end = 'grown'; this.lineage.push({ kind: h.kind, part: last ? PARTS + 1 : this.part, kills: 0, t: 0 }); h.hp = h.max; h.bal = 0; h.combo = 0; this.mend = 0; this.soul = 0; this.hold(.12); this.say('accept', { part: this.part, last, f: h }); }
 }
 /** A player for tests, on top of the one of the real game: it only has to press a button in the scenes. */
 export function pupil(bot, g, st, dt, skill, greedy = true, runs = .5) { if (g.scene) return { ...NONE, atk: (st.c = (st.c || 0) + dt) > .5 && !(st.c = 0) ? 1 : 0 }; const i = bot(g, st, dt, skill, false); if (greedy && g.soul && g.soul < g.cap && g.soulT > 1.2 && g.foes.some(f => f.pat && f.state !== 'tired')) i.atk = 0; if (i.atk && g.part > 2) st.run = g.rnd() < runs ? .5 : 0; if ((st.run = (st.run || 0) - dt) > 0) { i.hold = 1; if (g.host.state === 'move' && !g.host.ran && !i.guard && !i.roll) i.atk = i.atk && st.run > .49 ? 1 : 0; } return i; }
