@@ -52,5 +52,16 @@ export function drawSoul(c, glow, x, from, q, t, o) {
   if (q < 1) for (let i = 5; i > 0; i--) { const v = cl(e - i * .09), xx = mx(from.x, x, v), yy = mx(from.y, 0, v), ss = mx(.1, o.size || 1, v); c.save(); c.globalAlpha = .16 * (1 - e) * 1.6; c.globalCompositeOperation = 'lighter'; c.drawImage(cv, xx - OX * ss, yy - OY * ss, W * ss, H * ss); c.restore(); }
   c.save(); c.globalAlpha = cl(q * 2.2) * .97; c.drawImage(cv, X - OX * s, Y - OY * s, W * s, H * s); c.restore(); if (glow) { glow.save(); glow.globalAlpha = .34 * e * pu; glow.globalCompositeOperation = 'lighter'; glow.drawImage(cv, X - OX * s, Y - OY * s, W * s, H * s); glow.restore(); }
 }
-/** Only his sword, for the moment in which it stops a blow meant for me. a: 0..1 */
-export function drawGuard(c, glow, x, dir, a, t) { for (const g of [c, glow]) { if (!g) continue; g.save(); g.globalAlpha = a * (g === glow ? .7 : 1); g.globalCompositeOperation = 'lighter'; g.translate(x, -36); g.scale(dir, 1); g.rotate(-PI / 2 + .34); sword(g, 190, 10, 1); g.restore(); } }
+/** The strength of a blow taken in, burning along the blade until the next cut. B: the blade, n: how many (1..3), q: 0..1 how far it has flared up, t: time. */
+export function drawKi(c, glow, B, n, q, t) {
+  const nx = -B.dy, ny = B.dx, L = B.len * (1.04 + .07 * n) * (.55 + .45 * q), N = 22, W = (9 + 5 * n) * q;
+  const lick = (u, side, k) => (.5 + .5 * sin(u * 17 - t * 15 + side * 1.9 + k * 2.3)) * (.6 + .4 * sin(u * 31 - t * 23 + side + k));
+  for (const g of [c, glow]) {
+    if (!g) continue; g.save(); g.globalCompositeOperation = 'lighter';
+    for (const [m, col, a, k] of g === glow ? [[1.25, '46,120,255', .62, 0]] : [[1.7, '26,92,255', .34, 0], [1.05, '70,164,255', .5, 1], [.5, '214,242,255', .85, 2]]) {
+      const P = [[], []]; for (let i = 0; i <= N; i++) { const u = i / N, w = W * m * sin(Math.min(1, u * 5 + .15) * PI / 2) * Math.pow(1 - u, .55); for (const s of [0, 1]) { const d = w * (.45 + .95 * lick(u, s, k)), e = s ? 1 : -1, up = w * lick(u, s, k + 1) * .9; P[s].push([B.x + B.dx * (L * u + 6) + nx * d * e, B.y + B.dy * (L * u + 6) + ny * d * e - up]); } }
+      const tip = [B.x + B.dx * (L + 16 + 10 * n), B.y + B.dy * (L + 16 + 10 * n)], A = [...P[0], tip, ...P[1].reverse()]; g.fillStyle = `rgba(${col},${a * q})`; g.beginPath(); g.moveTo(...A[0]); for (let i = 1; i < A.length - 1; i++) g.quadraticCurveTo(...A[i], (A[i][0] + A[i + 1][0]) / 2, (A[i][1] + A[i + 1][1]) / 2); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+}
