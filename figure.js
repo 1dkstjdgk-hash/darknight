@@ -135,7 +135,7 @@ function steel(c, x, y, a, len, w, curve, hilt) { c.save(); c.translate(x, y); c
 
 // cloth that trails behind: chains of points in world space
 const chains = new Map();
-function chain(f, key, n, seg, ax, ay, dt, wind, weight = 1) { const id = f.id + key; let q = chains.get(id); if (!q || hyp(q[0].x - ax, q[0].y - ay) > 260) { q = Array.from({ length: n }, (_, i) => ({ x: ax - f.dir * i * seg * .5, y: ay + i * seg * .8, px: ax, py: ay })); q.forEach(p => { p.px = p.x; p.py = p.y; }); chains.set(id, q); }
+function chain(f, key, n, seg, ax, ay, dt, wind, weight = 1) { const id = f.id + key; let q = chains.get(id); if (!q || q.length !== n || hyp(q[0].x - ax, q[0].y - ay) > 260) { q = Array.from({ length: n }, (_, i) => ({ x: ax - f.dir * i * seg * .5, y: ay + i * seg * .8, px: ax, py: ay })); q.forEach(p => { p.px = p.x; p.py = p.y; }); chains.set(id, q); }
   const h = Math.min(dt, .033); q[0].x = ax; q[0].y = ay; for (let i = 1; i < n; i++) { const p = q[i], vx = (p.x - p.px) * .93, vy = (p.y - p.py) * .93; p.px = p.x; p.py = p.y; p.x += vx + (wind + sin(f.age * 5 + i * .9) * 90) * h * h * 4; p.y += vy + (760 * weight + sin(f.age * 7 + i * 1.3) * 190) * h * h; if (p.y > -2) p.y = -2; }
   for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { const a = q[i - 1], b = q[i], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || 1, e = (d - seg) / d; if (i === 1) { b.x -= dx * e; b.y -= dy * e; } else { a.x += dx * e * .5; a.y += dy * e * .5; b.x -= dx * e * .5; b.y -= dy * e * .5; } } return q; }
 export function forget(f) { for (const k of ['link', 'link2', 'scarf', 'tail', 'cape', 'plume', 'robe']) chains.delete(f.id + k); }

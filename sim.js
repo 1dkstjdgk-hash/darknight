@@ -407,7 +407,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     if (f.state === 'hop') { this.blend(f, POSE.roll, dt, 12); f.pose.rot = 0; if (f.t > .3) this.set(f, 'idle'); return; }
     if (f.state === 'move') { this.stepMove(f, dt); return; }
     f.dir = Math.sign(d) || 1; f.cd -= dt; f.retreat = Math.max(0, (f.retreat || 0) - dt);
-    if (f.awe > 0 && !f.weak && D < 480) { f.awe -= dt; f.cd = Math.max(f.cd, .25); const v = D < 210 ? -.45 : 0; f.x += f.dir * v * KIND[f.kind].run * dt; const s = Math.sin(this.t * 38 + f.look * 9) * 1.3; this.blend(f, { ...POSE.awe, hx: POSE.awe.hx + s, oy: POSE.awe.oy - s }, dt, 9); return; }
+    if (f.awe > 0 && !f.weak && D < 480) { f.awe -= dt; f.cd = Math.max(f.cd, .25); const v = D < 210 ? -.45 : 0; f.x += f.dir * v * KIND[f.kind].run * dt; this.blend(f, POSE.awe, dt, 9); return; }
     if (f.state === 'guard') { this.blend(f, POSE.guard, dt, 26); if ((f.guard -= dt) < 0) this.set(f, 'idle'); return; }
     if (h.state === 'move' && h.move !== f.seen && h.mt < h.move.hit[0] && D < 250) { f.seen = h.move; if (this.rnd() < F.guard && f.cd > .15) { this.set(f, 'guard'); f.guard = .55; return; } } if (h.state !== 'move') f.seen = 0; f.easy = (f.easy || 0) + dt; if (h.state !== 'move' && f.easy > .8) { f.press = 0; f.easy = 0; }
     if (f.weak) { // the spare body: keeps away, limps after you, and strikes once in a while during a fight
@@ -419,7 +419,12 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     if (F.flee && !f.rev && !f.king) { this.flee(f, dt, d, D); return; }
     const hold = !f.angry && (f.cd > 0 || busy >= cap);
     let v = 0; if (hold) { const ring = want + (f.retreat ? 130 : 65) + f.look * 60; if (D > ring + 30) v = f.dir; else if (D < ring - 45) v = -f.dir * .6; } else if (D > want) v = f.dir; else { const s = far && D > 170 ? F.long[0] : F.moves[Math.floor(this.rnd() * F.moves.length)], q = s.split(' '); f.queue = q.slice(1); f.angry = 0; this.start(f, q[0]); return; }
-    const sp = KIND[f.kind].run * (f.kind === 'bandit' ? .72 : .66) * (hold ? .62 : 1); f.x += v * sp * dt; if (v) { f.ph += Math.abs(v) * sp * dt / 31 * (v * f.dir < 0 ? -1 : 1); this.blend(f, runPose(f.ph, f.kind === 'bandit' && !hold ? 'bandit' : 'knight', v * f.dir < 0), dt, 14); } else { const b = Math.sin(this.t * 2.4 + f.look * 9) * 2.4; this.blend(f, { ...this.idle(f), cr: this.idle(f).cr + b, hy: this.idle(f).hy - b }, dt, 11); }
+    const sp = KIND[f.kind].run * (f.kind === 'bandit' ? .72 : .66) * (hold ? .62 : 1); f.x += v * sp * dt; if (v) f.ph += Math.abs(v) * sp * dt / 31 * (v * f.dir < 0 ? -1 : 1); this.walk(f, v * f.dir, f.kind === 'bandit' && !hold, dt);
+  }
+  /** Coming nearer. Someone who starts and stops all the time only changes his step: the weapon stays ready in the hands, or it would jump between two ways of holding it. */
+  walk(f, v, sprint, dt) {
+    const to = (k, x, s) => (f[k] = lerp(f[k] || 0, x, 1 - Math.exp(-s * dt))), w = to('wWalk', v ? 1 : 0, 9), back = to('wBack', v < 0 ? 1 : 0, 6), low = to('wLow', sprint ? 1 : 0, 6), i = this.idle(f), b = Math.sin(this.t * 2.4 + f.look * 9) * 2.4, s = Math.sin(f.ph), r = runPose(f.ph, 'knight');
+    let p = { ...r, ln: lerp(r.ln, -.06, back), hx: i.hx + s * 2, hy: i.hy + Math.abs(s) * 2, sa: i.sa + s * 2.5, th: i.th, ox: i.ox + s * 3, oy: i.oy }; if (low > .01) p = mix(p, runPose(f.ph, 'bandit'), low); this.blend(f, mix({ ...i, cr: i.cr + b, hy: i.hy - b }, p, w), dt, 13);
   }
 }
 // A player for tests. skill 0..1: how often it reads an attack in time. keep: spares one marked foe as a second life.

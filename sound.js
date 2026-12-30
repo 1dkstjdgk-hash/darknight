@@ -44,6 +44,8 @@ const duck = (t, to, len) => { bus.gain.cancelScheduledValues(t); bus.gain.setTa
 const PLATE = new Set(['knight', 'baronet', 'captain', 'baron', 'marquess', 'duke', 'king', 'emperor']);
 /** What is heard for each thing that happens in the game. */
 export const FX = {
+  vanish: t => { hit('evade', t, .45, { rate: 1.25, rev: .5 }); hit('swing', t, .2, { rate: 1.6 }); }, appear: t => { hit('swingH', t, .4, { rate: 1.35 }); hit('charged', t, .24, { rate: 1.5 }); }, leap: (t, e) => { hit('swingH', t, e.low ? .22 : .42, { rate: .8 }); hit('land', t, .3); }, dart: (t, e) => e.cut ? (hit('swingH', t, .6, { rate: 1.2, rev: .5 }), hit('evade', t, .4, { rate: .8 })) : hit('evade', t, .4, { rate: 1.1 }),
+  crash: t => { duck(t, .3, .7); hit('boom', t, .8, { rate: 1.05 }); hit('landH', t, .7, { rate: .85 }); }, plant: t => { hit('landH', t, .6, { rate: .8 }); hit('block', t, .4, { rate: .6 }); }, erupt: t => hit('boom', t, .4, { rate: 1.4 }), moon: t => { hit('swingH', t, .6, { rate: .72, rev: .6 }); hit('charged', t, .2, { rate: .7 }); }, slip: t => { hit('evade', t, .5, { rate: 1.2 }); }, skid: t => { duck(t, .25, .6); hit('broken', t, .65, { rate: .9 }); hit('landH', t, .6); },
   step: t => hit('step', t, .22, { rev: .1 }), roll: t => hit('roll', t, .34, { rev: .1 }), evade: t => hit('evade', t, .4),
   swing: (t, e) => e.heavy ? hit('swingH', t, .5) : hit('swing', t, .32),
   warn: (t, e) => e.red ? hit('warnR', t, .5) : hit('warn', t, .8, { rev: .1 }),
