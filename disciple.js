@@ -51,8 +51,8 @@ export class Disciple extends Game {
   open() { return false; }
   bow() { }
   /** Everything needed to try the fight after this one again. */
-  keep(w) { return { stage: w + 2, wave: w, seed: this.seed, step: this.step, kind: this.host.kind, kills: this.kills, t: this.t, lineage: this.lineage.map(l => ({ ...l })), skill: {}, lost: 0 }; }
-  static from(s) { const g = new Disciple(s.seed); g.phase = 'play'; g.sword.free = false; g.t = s.t; g.wave = s.wave; g.step = s.step; g.kills = s.kills; g.lineage = s.lineage.map(l => ({ ...l })); const W = g.plan[s.wave + 1]; W.ease = W.ease0 * Math.max(.62, 1 - .07 * (s.lost || 0)); const h = g.host = g.make('hero' + s.step, g.plan[s.wave].x + 440, true); h.dir = 1; g.shade2(0, true); return g; }
+  keep(w) { return { stage: w + 2, wave: w, seed: this.seed, step: this.step, kind: this.host.kind, kills: this.kills, t: this.t, lineage: this.lineage.map(l => ({ ...l })), skill: {}, lost: 0, won1: !!this.won1 }; }
+  static from(s) { const g = new Disciple(s.seed); g.phase = 'play'; g.sword.free = false; g.t = s.t; g.wave = s.wave; g.step = s.step; g.won1 = s.won1; g.kills = s.kills; g.lineage = s.lineage.map(l => ({ ...l })); const W = g.plan[s.wave + 1]; W.ease = W.ease0 * Math.max(.62, 1 - .07 * (s.lost || 0)); const h = g.host = g.make('hero' + s.step, g.plan[s.wave].x + 440, true); h.dir = 1; g.shade2(0, true); return g; }
 
   update(real, inp) {
     if (this.scene && this.phase === 'play') { for (const f of [this.host, ...this.foes]) { f.flash = Math.max(0, f.flash - real); f.flinch = Math.max(0, (f.flinch || 0) - real); } if (this.stop > 0) { this.stop -= real; return 0; } if (this.slow > 0) this.slow -= real; const dt = real * (this.slow > 0 ? this.slowK : 1); this.t += dt; for (const b of this.bodies) if (b.air || b.t < 2.6) this.stepBody(b, dt); this.settleDead(dt); this.stepScene(dt, inp); this.shade2(dt); return dt; }
@@ -77,7 +77,7 @@ export class Disciple extends Game {
     const h = this.host; this.soulT -= dt; if (this.soul && this.soulT < 0) { this.soul--; this.soulT = 1; } if (this.slide) { const s = this.slide; h.x += s.v * dt; s.v *= Math.exp(-(s.k || 9) * dt); if ((s.t -= dt) < 0) this.slide = null; }
     const m = h.move, free = h.state === 'idle' || h.state === 'guard' || h.state === 'move' && h.mt > m.next || h.state === 'parry' && h.t > .05 || h.state === 'roll' && h.t > .24 && h.under;
     if (inp.roll) { const n = this.near(h, 420); h.toward = !!n && Math.sign(n.x - h.x) === (inp.mx ? Math.sign(inp.mx) : h.dir); h.under = false; }
-    if (this.soul && inp.atk && free && !(this.prey() && this.soul < 2)) { const n = this.soul; this.buf.atk = 0; this.soul = 0; if (h.state === 'roll') { h.pose.rot = 0; h.vx = 0; } this.slide = null; this.face(inp); h.under = false; this.start(h, 'w' + n); h.combo = 0; h.inv = Math.max(h.inv, .26 + n * .05); this.say('release', { n, x: h.x, dir: h.dir, f: h }); inp = { ...inp, atk: 0 }; }
+    if (this.soul && inp.atk && free && !(this.prey() && (this.soul < 2 || !this.prey().lives))) { /* a fallen foe is finished first; only a strong one may be given everything */ const n = this.soul; this.buf.atk = 0; this.soul = 0; if (h.state === 'roll') { h.pose.rot = 0; h.vx = 0; } this.slide = null; this.face(inp); h.under = false; this.start(h, 'w' + n); h.combo = 0; h.inv = Math.max(h.inv, .26 + n * .05); this.say('release', { n, x: h.x, dir: h.dir, f: h }); inp = { ...inp, atk: 0 }; }
     super.stepHost(dt, inp);
   }
   /** One blow taken in: it slides off, the sword keeps its strength, and I am inside the other's reach. */
@@ -125,14 +125,16 @@ export class Disciple extends Game {
       else if (c.t < 2.5) { once('hit', () => { f.pose = { ...MOVES.k2.k[1][1] }; this.hold(.2); this.slow = .5; this.slowK = .3; f.vx = h.dir * 560; this.say('soulblock', { x: h.x + h.dir * 92, dir: h.dir, big: 1 }); }); G.x = lerp(G.x, h.x + h.dir * (c.yield ? -60 : 74), 1 - Math.exp(-20 * dt)); G.a = c.yield ? .3 : .9; pose(POSE.parry, 22); if (c.t > 1.35) { this.blend(f, this.idle(f), dt, 7); pose(POSE.guard, 6); } if (c.t > 1.5) once('l1', () => this.say('line', { n: 'known' })); }
       else if (c.t < 5.4) { f.dir = h.dir; const v = 210; if (c.t > 3.2) { f.x += f.dir * v * dt; f.ph += v * dt / 31; this.blend(f, runPose(f.ph, 'knight'), dt, 10); f.fade = clamp((c.t - 4) / 1.2, 0, 1); } else this.blend(f, this.idle(f), dt, 8); pose(POSE.idleKing, 6); }
       else if (c.t < 9) { once('gone', () => { this.foes = this.foes.filter(e => e !== f); }); G.dir = -h.dir; pose(POSE.idleKing, 6); if (c.t > 5.6) once('l2', () => this.say('line', { n: c.yield ? 'proud' : 'weak' })); this.blend(h, c.t > 6.4 || c.yield ? this.idle(h) : POSE.broken, dt, 6); }
-      else { this.set(h, 'idle'); h.bal = 0; h.inv = 0; this.fight = false; this.shots = []; this.scene = null; c.own = 0; this.say('mend'); this.say('clear', { n: this.wave, spare: null, boss: false, pro: 1 }); } return; }
+      else { this.set(h, 'idle'); h.bal = 0; h.inv = 0; this.fight = false; this.shots = []; this.scene = null; c.own = 0; this.quiet(); this.say('mend'); this.say('clear', { n: this.wave, spare: null, boss: false, pro: 1 }); } return; }
     // after a strong foe: the soul comes out, waits for me, and goes in
     if (h.state !== 'idle' && !c.p) { if (h.state === 'move') { h.mt += dt; if (h.mt >= h.move.dur) this.set(h, 'idle'); else h.pose = { ...h.pose }; } else if (h.t > .4) { h.pose.rot = 0; this.set(h, 'idle'); } }
     if (!c.p) { this.blend(h, this.idle(h), dt, 7); if (c.t > 1.1) { c.own = 1; c.x0 = h.x; h.vx = 0; this.set(h, 'idle'); h.pose.rot = 0; const w = this.plan[this.wave]; c.side = h.x > w.x + 420 ? -1 : 1; h.dir = c.side; G.x = h.x + c.side * 40; G.dir = -c.side; G.a = 0; G.act = null; G.pose = { ...POSE.idleKing }; this.say('come', { step: this.step, last: c.k === 'last' }); go('wait'); } return; }
     if (c.p === 'wait') { G.x = lerp(G.x, c.x0 + c.side * 150, 1 - Math.exp(-4 * dt)); G.a = lerp(G.a, .86, 1 - Math.exp(-4 * dt)); this.blend(h, { ...this.idle(h), cr: this.idle(h).cr + Math.sin(this.t * 2.6) * 2 }, dt, 7); if (inp.atk && c.t > .8) { this.say('merge', { x: h.x }); go('in'); } return; }
     if (c.p === 'in') { const q = clamp(c.t / .75, 0, 1); G.x = c.x0 + c.side * 150 * (1 - q * q); G.a = .86 * (1 - q * .4); pose(runPose(this.t * 9, 'knight'), 8); this.blend(h, POSE.empty, dt, 6); if (q >= 1) { this.grow(c.k === 'last'); go('out'); } return; }
-    G.a = lerp(G.a, 0, 1 - Math.exp(-9 * dt)); this.blend(h, c.t < .9 ? POSE.lift : this.idle(h), dt, 9); if (c.t > 1.5) { const last = c.k === 'last'; c.own = 0; this.scene = null; this.buf.atk = 0; if (last) { this.end = h.x - 40; this.win(); } }
+    G.a = lerp(G.a, 0, 1 - Math.exp(-9 * dt)); this.blend(h, c.t < .9 ? POSE.lift : this.idle(h), dt, 9); if (c.t > 1.5) { const last = c.k === 'last'; c.own = 0; this.scene = null; this.quiet(); if (last) { this.end = h.x - 40; this.win(); } }
   }
+  /** What was pressed before or during a scene does not happen after it. */
+  quiet() { for (const k in this.buf) this.buf[k] = 0; }
   /** One more part of the soul is mine. */
   grow(last) { const h = this.host; if (!last) { this.step++; h.kind = 'hero' + this.step; const K = KIND[h.kind]; h.max = K.hp; h.balMax = K.bal; this.lineage.at(-1).t = this.t; this.lineage.at(-1).end = 'grown'; this.lineage.push({ kind: h.kind, kills: 0, t: 0 }); } h.hp = h.max; h.bal = 0; h.combo = 0; this.mend = 0; this.soul = 0; this.hold(.12); this.say('accept', { step: this.step, last, f: h }); }
 }

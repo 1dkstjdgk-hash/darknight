@@ -20,7 +20,7 @@ let paused = false, tried = 0, spirit = null;
 function menu(on) {
   if (paused === on) return; paused = on; for (const k in K) K[k] = 0; for (const k in once) delete once[k]; document.activeElement?.blur?.(); $('#menu').classList.toggle('on', on); if (!on) return;
   const v = snd.volume(); for (const k of ['music', 'fx']) { $(`#v-${k}`).value = v[k]; $(`#n-${k}`).textContent = v[k]; }
-  const S = started ? [null, ...Object.values(loadStages()).sort((a, b) => a.stage - b.stage)] : []; again = S; $('#again').innerHTML = S.map((s, i) => `<button data-again="${i}">${s ? `스테이지 ${s.stage}부터` : '처음부터 다시하기'}</button>`).join('');
+  const S = started ? [null, ...Object.values(loadStages()).sort((a, b) => a.stage - b.stage)] : []; again = S; $('#again').innerHTML = S.map((s, i) => `<button data-again="${i}">${s ? `${PATH ? '싸움' : '스테이지'} ${s.stage}부터` : '처음부터 다시하기'}</button>`).join('');
 }
 let again = [];
 $('#menu').addEventListener('input', e => { const k = e.target.dataset.v; if (!k) return; snd.setVolume(k, +e.target.value); $(`#n-${k}`).textContent = e.target.value; if (k === 'fx' && started && !auto && performance.now() - tried > 170) { tried = performance.now(); snd.play({ type: 'hit' }); snd.play({ type: 'block' }); } });
@@ -170,7 +170,7 @@ const GROWN = [null,
   ['영혼과 하나가 되었습니다', '받아 낸 공격을 세 번까지 검에 모을 수 있습니다<br>세 번 모아서 <kbd>왼쪽 클릭</kbd> 하면 앞의 적을 모두 지나가며 벱니다']];
 const EVP = {
   grab: e => { hurt(8); ringAt(e.x, -60, 240, BLUE, .8); motes(e.x, 30); dust(e.x, 8); },
-  wave: e => { keep(e.n - 1); const [name, sub, hint] = MEET[e.n]; say(name, sub, e.n === 7 ? 3.8 : e.n ? 2.8 : 2.4); bossShow = 1; if (game.plan[e.n].boss) hurt(8); unhint(); tell('meet' + e.n, hint, e.n ? 11 : 6); },
+  wave: e => { keep(e.n - 1); const [name, sub, hint] = MEET[e.n]; say(name, sub, e.n === 7 ? 3.8 : e.n ? 2.8 : 2.4); bossShow = 1; if (game.plan[e.n].boss) hurt(8); unhint(); tell('meet' + e.n, e.n === 7 && game.won1 ? '첫 만남에서 겪은 바로 그 공격이 옵니다<br>세 번 다 받아 내고 <kbd>왼쪽 클릭</kbd>' : hint, e.n ? 11 : 6); },
   clear: e => { const w = game.plan[e.n]; if (w.strong) { unhint(); return; } tell('go' + e.n, '<kbd>D</kbd> 오른쪽으로 계속 가십시오', 5); },
   hostbroken: e => { hurt(14); redA = .8; if (!e.quiet) say('자세가 무너졌습니다', '', 1); },
   broken: e => { EV.broken({ ...e }); if (!e.f.lives) { said.swap = 1; tell('fin', '무너진 적에게 <kbd>왼쪽 클릭</kbd> 하면 끝낼 수 있습니다', 6); } },
