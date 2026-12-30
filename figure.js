@@ -64,6 +64,8 @@ function plate(c, x, y, rx, ry, rot, col, trim) { c.save(); c.translate(x, y); c
 export const SOUL = { on: false, k: 0 };
 function soulBlade(c, x, y, a, len, t, glow, power) {
   c.save(); c.translate(x, y); c.rotate(a); const k = SOUL.k, w = 6.4, pu = (.7 + .3 * sin(t * 3.4)) * power, L = len + 10;
+  if (k > .5) { // awake: an edge of light around the steel, longer than the steel itself
+    const m = (k - .5) * 2, R = L + 12 + 34 * m, W = w * (1.25 + .9 * m) + sin(t * 17) * .7; c.globalCompositeOperation = 'lighter'; for (const [q, a] of [[1, .26], [.62, .34]]) { c.fillStyle = `rgba(${q < 1 ? '150,214,255' : '56,140,255'},${a * (.5 + .5 * m) * pu * (glow ? 1.3 : 1)})`; c.beginPath(); c.moveTo(12, -W * q); c.quadraticCurveTo(L * .7, -W * q * 1.15, R * (q < 1 ? .95 : 1), 0); c.quadraticCurveTo(L * .7, W * q * 1.25, 12, W * q); c.closePath(); c.fill(); } c.globalCompositeOperation = 'source-over'; }
   if (!glow) {
     c.fillStyle = grad(c, 0, -w, 0, w, css(mixc([206, 212, 220], [246, 251, 255], k)), css(mixc([126, 136, 148], [160, 196, 228], k)), css(mixc([48, 54, 62], [58, 92, 128], k))); c.beginPath(); c.moveTo(9, -w * .74); c.lineTo(L - 24, -w * .62); c.quadraticCurveTo(L - 6, -w * .5, L, w * .1); c.quadraticCurveTo(L - 12, w * .66, L - 30, w * .7); c.lineTo(9, w * .78); c.closePath(); c.fill();
     c.strokeStyle = 'rgba(255,255,255,.72)'; c.lineWidth = .9; c.beginPath(); c.moveTo(10, w * .68); c.lineTo(L - 30, w * .6); c.quadraticCurveTo(L - 12, w * .56, L - 1, w * .1); c.stroke(); c.strokeStyle = 'rgba(30,38,48,.5)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(14, -.6); c.lineTo(L * .66, -.6); c.stroke();
