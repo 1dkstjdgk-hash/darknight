@@ -64,7 +64,7 @@ export class Cut extends Disciple {
   get ready() { const b = this.big; return !!b && b.k === 'tower' && !b.cut && !b.down && b.a > TOWER.REACH; }
   stepBig(dt) {
     const b = this.big, h = this.host; b.t += dt; if (b.cut) { b.ct += dt; if (!b.fell && b.ct > .95) { b.fell = 1; this.say('ruin', { x: h.x - 330, x2: this.foot - 130, n: b.n }); } if (b.ct > 1.75 && !b.end) { b.end = 1; const f = b.f; f.off = false; this.say('through', { f, dir: 1 }); f.hp = 0; this.die(f, 1, 0); } return; }
-    if (b.down) return; const D = Math.max(60, this.foot - 80 - h.x), end = Math.atan2(D, 118) * 180 / Math.PI, q = clamp((b.t - TOWER.FROM) / TOWER.T, 0, 1); b.a = b.t < TOWER.FROM ? Math.max(0, Math.sin(b.t * 31)) * .35 : 1.2 + (end - 1.2) * Math.pow(q, 2.1);
+    if (b.down) { b.a = lerp(b.a, 89, 1 - Math.exp(-11 * dt)); return; } const D = Math.max(60, this.foot - 80 - h.x), end = Math.atan2(D, 118) * 180 / Math.PI, q = clamp((b.t - TOWER.FROM) / TOWER.T, 0, 1); b.a = b.t < TOWER.FROM ? Math.max(0, Math.sin(b.t * 31)) * .35 : 1.2 + (end - 1.2) * Math.pow(q, 2.1);
     if (b.t > TOWER.FROM && !b.creak) { b.creak = 1; this.say('creak', { x: this.foot }); }
     const plan = [...ROCKS, ...(b.none ? MORE : [])]; if (b.i < plan.length && b.t > plan[b.i] - .85) { b.i++; this.rocks.push({ x: h.x, y: -900, t: .85, T: .85, s: b.i, hit: new Set(), a: this.rnd() * 6 }); } if (b.i === ROCKS.length && !b.none && b.t > ROCKS[2] + .1 && !this.soul) b.none = 1;
     if (q >= 1) { b.down = 1; if (this.phase === 'play' && h.state !== 'dead') { h.inv = 0; this.say('crushed', { x: h.x }); if (this.scene) this.scene = null; this.fall({ dir: -1 }); } }
