@@ -113,6 +113,9 @@ export const BITE = .25;
 export const HOLD = 5, WINDOW = .28;
 /** The slow moment lasts at least this long, however fast I click; and a guard raised this short before the blow still gets a short one. */
 const SLOWEST = .26, EARLY = .5;
+const LOW = P({ cr: 24, ln: .22, hx: 20, hy: -34, sa: 44, fa: 30, fb: -44, hd: .16 });
+/** How long the last moment lasts after a first press of the block, and after a second, third and fourth one that come too close behind it. A blow taken in, or CALM seconds without a press, make it whole again. */
+export const OPEN = [WINDOW, WINDOW / 2, .06, 0], CALM = .6;
 const NONE = { mx: 0, atk: 0, hold: 0, guard: 0, guardEdge: 0, roll: 0, swap: 0, q: 0, r: 0, f: 0 };
 
 export class Disciple extends Game {
@@ -133,6 +136,7 @@ export class Disciple extends Game {
   set(f, s) { if (f.feat) drop(f); super.set(f, s); }
   crack(f) { if (f.big) this.marks = []; super.crack(f); }
   update(real, inp) {
+    this.rt = (this.rt || 0) + real; if (inp.guardEdge) { const left = (this.sharpT || 0) - this.host.guardT; this.press = this.rt - (this.pressT ?? -9) < CALM ? Math.min((this.press || 0) + 1, 3) : 0; this.sharpT = Math.max(OPEN[this.press], left); /* a second press never takes away what is left of the first */ this.pressT = this.rt; if (this.phase === 'play' && !this.scene) this.say('raise', { n: this.press, f: this.host }); } /* in seconds of the player: a slowed world gives nobody more presses */
     if (inp.guardEdge && this.phase === 'play' && !this.scene && !this.prey()) { this.buf.atk = this.late = 0; if (inp.atk) inp = { ...inp, atk: 0 }; } /* whoever blocks means it: a click still waiting, even from the moment a cut makes time stand still, must not swallow the block */
     if (this.par > 0) { /* a blow stopped: time nearly stands still and comes back by itself. A click in the first moment is kept, so that nobody misses the moment by clicking fast; then the blade snaps out of it */
       if (inp.atk) this.late = 1; inp = { ...inp, atk: 0 }; if (this.stop <= 0) { this.par -= real; this.parT += real; const q = clamp(1 - this.par / this.parL, 0, 1); this.slow = .05; this.slowK = .2 + .8 * q * q * q; if (this.late && (this.parT > SLOWEST || this.par <= 0)) { inp.atk = 1; this.par = 0; this.slow = 0; } if (this.par <= 0) this.late = 0; } }
@@ -176,7 +180,7 @@ export class Disciple extends Game {
     this.heldT = inp.hold ? inp.atk ? 0 : (this.heldT || 0) + dt : 0;
     if (RUNS[this.part] && h.state === 'move' && !h.ran && h.combo > 0 && KIND[h.kind].combo.includes(h.name) && this.heldT > .22 && h.mt > h.move.hit[1] + .02) { const n = Math.min(RUNS[this.part], h.combo); this.buf.atk = 0; this.face(inp); this.start(h, 'br' + n); h.combo = 0; h.ran = true; if (n === 3) { h.inv = Math.max(h.inv, .3); if (this.ghost) this.ghost.act = { t: 0, cross: 1, x0: h.x, dir: -h.dir }; } this.say('runon', { n, x: h.x, dir: h.dir, f: h }); inp = { ...inp, atk: 0 }; }
     if (this.part >= DIVE && h.state === 'roll' && h.t > .2 && !h.under && this.buf.atk > 0 && !this.soul && !this.prey()) { this.buf.atk = 0; h.pose.rot = 0; h.vx *= .4; this.face(inp); this.start(h, 'rc'); h.combo = 0; h.ran = true; this.say('runon', { n: 0, x: h.x, dir: h.dir, f: h }); inp = { ...inp, atk: 0 }; }
-    super.stepHost(dt, inp); const m2 = h.state === 'move' && h.move; if (m2?.again && h.beat < m2.again.length && h.mt > m2.again[h.beat]) { h.beat++; h.hit.clear(); this.say('swing', { f: h }); }
+    super.stepHost(dt, inp); if (h.state === 'guard' && this.press) this.blend(h, LOW, dt, 70); /* pressed again too soon: the sword no longer comes up properly */ const m2 = h.state === 'move' && h.move; if (m2?.again && h.beat < m2.again.length && h.mt > m2.again[h.beat]) { h.beat++; h.hit.clear(); this.say('swing', { f: h }); }
     for (const e of this.echoes) if ((e.t -= dt) < 0) this.echo(e); this.echoes = this.echoes.filter(e => e.t > 0);
   }
   /** The soul cuts where I have just cut. */
@@ -188,7 +192,7 @@ export class Disciple extends Game {
   moment(s) { const was = this.par > 0 && this.late; this.par = this.parL = s; this.late = was || this.buf.atk > 0 ? 1 : 0; this.parT = 0; this.buf.atk = 0; }
   /** One blow taken in: it slides off, the sword keeps its strength, and I am inside the other's reach. */
   gain(a, under) {
-    const h = this.host; a.hit.add(h); a.row = (a.row || 0) + 1; this.parries++; this.took++; this.soul = Math.min(this.cap, this.soul + 1); this.soulT = HOLD; h.bal = Math.max(0, h.bal - 22); a.bal += under ? 30 : 24; a.balWait = 2.4; this.hold(.09); this.moment(a.lives && a.queue?.length ? .38 : .62);
+    this.pressT = -9; this.press = 0; const h = this.host; a.hit.add(h); a.row = (a.row || 0) + 1; this.parries++; this.took++; this.soul = Math.min(this.cap, this.soul + 1); this.soulT = HOLD; h.bal = Math.max(0, h.bal - 22); a.bal += under ? 30 : 24; a.balWait = 2.4; this.hold(.09); this.moment(a.lives && a.queue?.length ? .38 : .62);
     if (under) { /* out behind him */ h.under = true; h.inv = Math.max(h.inv, .34); a.vx *= .3; const d = (a.x - h.x) * h.dir, more = d + 165 - 640 * Math.max(0, .4 - h.t) * .5; if (more > 0) this.slide = { v: h.dir * more * 9.6, t: .3 }; } else { this.contact(a); this.set(h, 'parry'); h.pose = mix(h.pose, POSE.parry, .8); h.inv = .26; const d = a.pose ? Math.abs(a.x - h.x) - 92 : 0; if (d > 0) this.slide = { v: h.dir * d * 18, t: .3, k: 18 }; a.vx = 0; a.flinch = .25; }
     this.say('parry', { x: (a.x + h.x) / 2, dir: h.dir }); this.say('soul', { n: this.soul, under, x: h.x }); if (a.fin) { a.bal = 0; if (++this.fin.n > 2) this.duel(a); return; } if (!a.pose) return; /* a cut along the ground: it goes back where it came from */ if (a.bal >= a.balMax) { this.crack(a); return; }
     if (!a.lives) { a.queue = []; a.chain = 0; this.set(a, 'hurt'); a.t = -.5; this.bend(a, 'hurtDown'); a.cd = Math.max(a.cd, .7); }
@@ -218,8 +222,8 @@ export class Disciple extends Game {
     // As long as I cannot take a whole row by myself, my sword stops the rest of it without me.
     if (a.kind !== 'blade' && this.step < 2 && a.lives && (a.row || 0) > this.step && !m.heavy) { a.hit.add(h); a.row++; a.bal += 20; a.balWait = 2; a.vx = -a.dir * 160; a.flinch = .2; h.inv = .15; this.hold(.09); if (this.soul) this.soulT = HOLD; if (h.state === 'idle' || h.state === 'guard' || h.state === 'parry') { h.dir = Math.sign(a.x - h.x) || 1; this.set(h, 'parry'); h.pose = mix(h.pose, POSE.parry, .8); } this.moment(.3); this.say('block', { x: (a.x + h.x) / 2, f: h }); if (a.bal >= a.balMax) this.crack(a); return; }
     if (up && facing && !m.heavy) {
-      const sharp = h.guardT < WINDOW; if (!pro && (h.guardT < WINDOW + (a.fin ? .04 * this.fin.tries : 0) || a.fin && this.fin.tries > 2)) { this.gain(a); return; }
-      const K = KIND[a.kind], dmg = m.dmg * K.foe.dmg * (a.ease || 1) * (m.skill ? .62 : 1); a.hit.add(h); a.row = (a.row || 0) + 1; h.balWait = 1.2; const wear = a.kind === 'blade' ? WEAR[pro ? 4 : this.step] : [.18, 1.1]; h.hp -= dmg * wear[0]; h.bal += m.bal * wear[1]; h.vx = a.dir * 180; h.x += a.dir * 10; this.contact(a); if (a.fin) { h.hp = Math.max(h.hp, h.max * .15); h.bal = Math.min(h.bal, h.balMax - 1); } this.hold(.07); h.flinch = .12; if (sharp) this.moment(.62); else if (h.guardT < EARLY) this.moment(.3); this.say(sharp ? 'parry' : 'block', { x: h.x + h.dir * 40, f: h, dir: h.dir });
+      const open = this.sharpT ?? WINDOW, sharp = h.guardT < open; if (!pro && (h.guardT < open + (a.fin && open ? .04 * this.fin.tries : 0) || a.fin && this.fin.tries > 2)) { this.gain(a); return; }
+      const K = KIND[a.kind], dmg = m.dmg * K.foe.dmg * (a.ease || 1) * (m.skill ? .62 : 1); a.hit.add(h); a.row = (a.row || 0) + 1; h.balWait = 1.2; const wear = a.kind === 'blade' ? WEAR[pro ? 4 : this.step] : [.18, 1.1]; h.hp -= dmg * wear[0]; h.bal += m.bal * wear[1]; h.vx = a.dir * 180; h.x += a.dir * 10; this.contact(a); if (a.fin) { h.hp = Math.max(h.hp, h.max * .15); h.bal = Math.min(h.bal, h.balMax - 1); } this.hold(.07); h.flinch = .12; if (sharp) this.moment(.62); else if (h.guardT < EARLY && !this.press) this.moment(.3); this.say(sharp ? 'parry' : 'block', { x: h.x + h.dir * 40, f: h, dir: h.dir });
       if (h.bal >= h.balMax) { h.bal = h.balMax; this.set(h, 'broken'); if (!pro) this.say('hostbroken', { x: h.x }); } if (pro) { if (h.state === 'broken') this.proHit(h); else if (h.hp < h.max * .12) this.beaten(); return; } if (h.hp <= 0) this.fall(a); return;
     }
     this.soul = 0; if (a.fin) { const was = h.hp; h.hp = 1e4; super.hitHost(a, h, m); h.hp = Math.max(h.max * .15, was - 1e4 + h.hp); return; } if (pro) { const was = h.hp; h.hp = 1e4; super.hitHost(a, h, m); h.hp = was; this.proHit(h); return; } super.hitHost(a, h, m);

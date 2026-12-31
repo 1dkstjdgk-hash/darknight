@@ -63,7 +63,7 @@ function picture(v, k, n) {
 const read = () => { const i = { mx: (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), atk: once.atk, hold: K.atk, guard: K.grd, guardEdge: once.grd, roll: once.Space, swap: once.KeyE, q: once.KeyQ, r: once.KeyR, f: once.KeyF }; for (const k in once) delete once[k]; return i; };
 
 let place = 0, veil = 0, frozen = null;
-let game, started = false, st = {}, cam = 0, zoom = 1.7, camY = 0, shake = 0, punch = 0, dim = 0, now = 0, parts = [], trails = new Map(), rings = [], ghosts = [], said = {}, redA = 0, msgT = 0, subT = 0, hpShow = 1, bossShow = 1, endT = 0, fly = null, drawn = 0, ink = [], wrecks = [];
+let game, started = false, st = {}, cam = 0, zoom = 1.7, camY = 0, shake = 0, punch = 0, dim = 0, now = 0, parts = [], trails = new Map(), rings = [], ghosts = [], said = {}, lesson = null, lessons = [], talking = null, redA = 0, msgT = 0, subT = 0, hpShow = 1, bossShow = 1, endT = 0, fly = null, drawn = 0, ink = [], wrecks = [];
 let kick = { x: 0, y: 0, vx: 0, vy: 0 }, flashT = 0, finT = 0, saved = false, next = null, heir = null, struckT = 0, rollBad = 0, keptAt = 0, keptT = 0, picks = null; const cast = [];
 // The strongest owner that was thrown away waits for the next run. Kept in this browser only.
 const KEY = 'magum.returning', KEY2 = 'magum.dynasty', TEST = () => TRY || ['rev', 'king', 'auto', 'at'].some(k => Q.has(k)) && !Q.has('keep');
@@ -91,7 +91,7 @@ const comingBack = () => game.from && !game.lineage.slice(game.from - 1).some(l 
 const dropStages = () => { try { localStorage.removeItem(KEY3); } catch { } };
 function saveKing(v) { try { localStorage.setItem(KEY2, JSON.stringify(v)); } catch { } }
 const LEFT = k => BODY[k][0]; const auto = Q.has('auto') ? +Q.get('auto') || .7 : 0; if (!auto) snd.early();
-function reset(from) { SOUL.on = PATH; wrecks = []; spirit = null; game = PATH ? from ? Disciple.from(from) : new Disciple(+Q.get('seed') || (Math.random() * 1e9 | 0) + 1) : from ? resume(from, loadKing()) : new Game(+Q.get('seed') || (Math.random() * 1e9 | 0) + 1, loadRev(), loadKing(), TRY); heir = null; cards = null; $('#gift').classList.remove('on'); game.from = from ? from.lineage.length : 0; keptAt = from ? from.stage : 0; keptT = 0; picks = null; $('#from').classList.remove('on'); cast.length = 0; kick = { x: 0, y: 0, vx: 0, vy: 0 }; flashT = 0; finT = 0; saved = false; next = null; st = {}; parts = []; veil = 0; place = 0; frozen = null; trails.clear(); rings = []; ghosts = []; ink = []; fly = null; said = {}; endT = msgT = subT = shake = punch = redA = dim = 0; hpShow = bossShow = 1; for (const s of ['#end', '#last', '#boss', '#hint', '#msg', '#sub']) $(s).classList.remove('on'); }
+function reset(from) { SOUL.on = PATH; document.body.classList.toggle('path', PATH); lesson = null; lessons = []; talking = null; wrecks = []; spirit = null; game = PATH ? from ? Disciple.from(from) : new Disciple(+Q.get('seed') || (Math.random() * 1e9 | 0) + 1) : from ? resume(from, loadKing()) : new Game(+Q.get('seed') || (Math.random() * 1e9 | 0) + 1, loadRev(), loadKing(), TRY); heir = null; cards = null; $('#gift').classList.remove('on'); game.from = from ? from.lineage.length : 0; keptAt = from ? from.stage : 0; keptT = 0; picks = null; $('#from').classList.remove('on'); cast.length = 0; kick = { x: 0, y: 0, vx: 0, vy: 0 }; flashT = 0; finT = 0; saved = false; next = null; st = {}; parts = []; veil = 0; place = 0; frozen = null; trails.clear(); rings = []; ghosts = []; ink = []; fly = null; said = {}; endT = msgT = subT = shake = punch = redA = dim = 0; hpShow = bossShow = 1; for (const s of ['#end', '#last', '#boss', '#hint', '#msg', '#sub']) $(s).classList.remove('on'); }
 /** The places a run can start from: always the beginning, then every kept stage. */
 function offer(at) { const S = Object.values(loadStages()).sort((a, b) => a.stage - b.stage); picks = [null, ...S]; $('#from').className = `ui on ${at}${picks.length > 5 ? ' many' : ''}`; $('#from').innerHTML = picks.map((s, i) => { const n = s ? Object.values(s.skill).filter(Boolean).length : 0; return `<button data-from="${i}"><kbd>${i + 1}</kbd><b class="brush">${s ? `${PATH ? '싸움' : '스테이지'} ${s.stage}` : '처음부터'}</b><span>${s ? `${PATH ? NAMES[s.part] : KIND[s.kind].name}${n ? `, 기술 ${n}개` : ''}` : PATH ? '일반인' : '노예'}</span></button>`; }).join(''); }
 function choose(i) { if (!picks || !(i in picks) || started && game.pt < 1.4) return; const s = picks[i]; drill = null; if (PATH) mem = s; if (!started) { started = true; if (!auto) snd.start(); showMute(snd.heard().muted); } begin(s); }
@@ -123,7 +123,31 @@ const INTRO = { serf: '갈퀴를 듭니다. 느리니 먼저 베십시오', vagr
   bishop: '수도사보다 세게 되받아칩니다. 먼저 치게 하십시오', baronet: '도끼는 막아도 많이 아픕니다. 튕겨 내거나 피하십시오', baron: '도끼가 막기를 무너뜨립니다. 튕겨 내거나 피하십시오', viscount: '찌르고 곧바로 물러납니다. 물러날 때 따라가십시오', count: '연달아 찌르고 물러납니다. 마지막 찌르기를 튕겨 내십시오', marquess: '베어도 멈추지 않습니다. 욕심내지 말고 한두 번씩 베십시오', duke: '베어도 멈추지 않고 아주 멀리 닿습니다' };
 const hurt = v => { shake = Math.max(shake, v); };
 const say = (t, s = '', d = 2.2) => { $('#sub').classList.remove('soul'); $('#msg').textContent = t; $('#sub').textContent = s; msgT = subT = d; };
-const tell = (k, html, d = 6) => { if (said[k]) return; said[k] = 1; $('#hint').innerHTML = html; $('#hint').classList.add('on'); said.end = now + d; };
+const tell = (k, html, d = 6) => { if (said[k]) return; said[k] = 1; if (PATH) { teach(k, html, d); return; } $('#hint').innerHTML = html; $('#hint').classList.add('on'); said.end = now + d; };
+/** Lessons of the trial: one at a time, never together with a name or a spoken line, and one that has just come is not thrown away by the next. LOW: what has to be pressed right now stays below, where it disturbs nothing. */
+const LOW = /^(come|duel|three|again|move|go)/, MOUSE = b => `<svg class="mouse" viewBox="0 0 26 36"><rect x="2" y="2" width="22" height="32" rx="11"/><path class="${b ? 'r' : 'l'}" d="${b ? 'M14.5 3.5V15H22.5V13A9.5 9.5 0 0 0 14.5 3.5Z' : 'M11.5 3.5V15H3.5V13A9.5 9.5 0 0 1 11.5 3.5Z'}"/><path class="m" d="M13 3V15M3 16H23"/></svg>`;
+const vivid = h => h.replaceAll('<kbd>왼쪽 클릭</kbd>', MOUSE(0) + '<b>왼쪽 클릭</b>').replaceAll('<kbd>오른쪽 클릭</kbd>', MOUSE(1) + '<b>오른쪽 클릭</b>').replace(/하얗게/g, '<i class="w">하얗게</i>').replace(/붉게|붉은 공격/g, '<i class="d">$&</i>').replace(/푸른 기운|푸르게|푸른 검/g, '<i class="b">$&</i>');
+function teach(k, html, d) {
+  const n = { k, html: vivid(html), left: d, full: d, low: LOW.test(k) }, now1 = l => l && /^(three|duel|again)/.test(l.k);
+  if (n.low) { lessons = lessons.filter(l => !l.low); if (lesson && !lesson.low && lesson.left > 3) lessons.unshift(lesson); lesson = n; } else if (!lesson || lesson.low && !now1(lesson)) lesson = n; else lessons.push(n);
+  while (lessons.length > 2) unsaid(lessons.pop());
+}
+/** Never seen on the screen: it may come again the next time there is a reason for it. */
+const unsaid = l => { if (l && l.left === l.full) said[l.k] = 0; };
+function forgetLesson() { const keep = l => l && /^grown/.test(l.k) && l.left > l.full - 5; for (const l of lessons) if (!keep(l)) unsaid(l); lessons = lessons.filter(keep); if (!keep(lesson)) { unsaid(lesson); lesson = lessons.shift() || null; } }
+/** A spoken line stands over the head of the one who speaks, with his name, and goes where he goes. */
+function talk(f, text, d) { if (!f) return; const e = $('#talk'), soul = f === game.ghost; talking = { f, left: d, soul, x: null }; e.className = 'ui' + (soul ? ' soul' : ''); e.innerHTML = `<b>${soul ? '검의 영혼' : KIND[f.kind].name}</b><p></p><u></u>`; e.children[1].textContent = text.replace(/[“”]/g, ''); }
+const hush = () => { talking = null; }, speaker = () => game.foes.find(f => ['blade', 'pupil'].includes(f.kind) && f.state !== 'dead') || game.foes.find(f => f.strong && f.state !== 'dead');
+/** Nobody speaks once he lies dead or has gone. */
+const present = t => t.soul ? t.f === game.ghost && !!game.scene : game.foes.includes(t.f) && t.f.state !== 'dead' && (t.f.fade || 0) < .6;
+function showTalk(real, live) {
+  const e = $('#talk'), t = talking; if (t && ((t.left -= real) <= 0 || !present(t))) talking = null; const on = !!talking && live; e.classList.toggle('on', on); if (!on) return;
+  const z = zoom, X = 800 + z * (t.f.x - cam), Y = GROUND + 70 * (z - 1) - z * ((t.soul ? 330 : 222 * (KIND[t.f.kind].size || 1)) + Math.max(0, t.f.pose?.up || 0) * .4), half = e.offsetWidth / $('#stage').offsetWidth * 800, x = clamp(X, 30 + half, 1570 - half), y = Math.max(Y, 190);
+  t.x = t.x === null ? x : lerp(t.x, x, 1 - Math.exp(-14 * real)); t.y = t.y === undefined ? y : lerp(t.y, y, 1 - Math.exp(-10 * real)); e.style.left = t.x / 16 + '%'; e.style.bottom = 100 - t.y / 9 + '%'; e.children[2].style.left = clamp(50 + (X - t.x) / half * 50, 9, 91) + '%';
+}
+function showLesson(real, live) {
+  const e = $('#hint'), on = !!lesson && live && !game.cut && !game.last && (lesson.low || msgT <= 0 && !talking); if (on) { if (said.lesson !== lesson.html) { said.lesson = lesson.html; e.innerHTML = lesson.html; } e.classList.toggle('low', lesson.low); if ((lesson.left -= real) <= 0) lesson = lessons.shift() || null; } e.classList.toggle('on', on);
+}
 // What the body does to the three skills, and how it fights by itself.
 const BODY = {
   slave: ['벤 적을 끌어당깁니다. 두목은 버팁니다', '세 번째 베기에서 칼이 사슬을 타고 날아가 멀리 있는 적을 끌어옵니다'],
@@ -164,7 +188,7 @@ const EV = {
   weak: e => { const z = KIND[e.f.kind].size; hurt(5); punch = Math.max(punch, .05); ringAt(e.f.x, -100 * z, 190, '255,60,30', .4); spray(e.f.x, -110 * z, e.dir > 0 ? -.4 : Math.PI + .4, 20, 700); tell('weak', `거의 쓰러졌습니다. 그냥 두면 예비 몸이 됩니다<br><kbd>왼쪽 클릭</kbd> 죽이고 ${GIVES[e.f.kind] ? '기술 빼앗기' : '체력 얻기'} <kbd>E</kbd> 갈아타기`, 10); },
   awe: () => { ringAt(game.host.x, -110, 300, '255,214,140', .5); ringAt(game.host.x, -4, 460, '255,214,140', .6); if (now > (said.tip || 0)) tell('awe', '내 신분이 훨씬 높습니다. 적이 처음 1.5초 동안 머뭇거립니다', 6); }, charged: e => { const B = blade(e.f, e.f.len || 118); hurt(3); ringAt(B.x + B.dx * 60, B.y + B.dy * 60, 90, '255,150,70', .25); sparks(B.x + B.dx * 90, B.y + B.dy * 90, 16, 0, '255,190,110', 460); }, drag: e => { dust(e.f.x, 6, 200); strike(e.dir * 700, 0); },
   hire: e => { say('', '상인이 돈을 주고 사람을 더 불렀습니다', 2); ringAt(e.f.x, -120, 120, '255,214,110', .4); sparks(e.f.x, -120, 14, 0, '255,214,110', 420); }, noroll: () => { rollBad = now + .35; }, more: () => { hurt(4); }, phase: e => { hurt(9); bossShow = 1; if (e.f.king) say('', `“${KINGSAY(e.f.king)[e.f.phase - 1]}”`, 3.4); },
-  tell: e => { e.f.omen = 1.7; strike(0, 240); tell('omen', '적의 눈이 붉게 빛나면 곧 기술을 씁니다<br>그 뒤 칼이 하얗게 빛나면 막고, 붉게 빛나면 구르십시오', 8); }, roar: e => { hurt(14); strike(0, -900); punch = .08; ringAt(e.f.x, -110, 420, e.f.king ? '120,190,255' : '255,90,50', .6); ringAt(e.f.x, -4, 520, '255,220,180', .5); dust(e.f.x, 18, 420); }, step: e => { if (Math.random() < .5) dust(e.x, 1, 40); }, roll: e => dust(e.x, 7, 170), warn: e => { const B = blade(e.f, ARM[e.f.kind]), x = B.x + B.dx * B.len * .8, y = B.y + B.dy * B.len * .8; rings.push({ glint: 1, f: e.f, x, y, r: e.red ? 84 : 56, col: e.red ? '255,36,20' : '255,250,235', t: 0, life: .45 }); },
+  tell: e => { e.f.omen = 1.7; strike(0, 240); tell('omen', PATH ? '칼이 하얗게 빛나면 맞기 직전에 <kbd>오른쪽 클릭</kbd><br>칼이 붉게 빛나면 <kbd>Space</kbd> 구르기' : '적의 눈이 붉게 빛나면 곧 기술을 씁니다<br>그 뒤 칼이 하얗게 빛나면 막고, 붉게 빛나면 구르십시오', 8); }, roar: e => { hurt(14); strike(0, -900); punch = .08; ringAt(e.f.x, -110, 420, e.f.king ? '120,190,255' : '255,90,50', .6); ringAt(e.f.x, -4, 520, '255,220,180', .5); dust(e.f.x, 18, 420); }, step: e => { if (Math.random() < .5) dust(e.x, 1, 40); }, roll: e => dust(e.x, 7, 170), warn: e => { const B = blade(e.f, ARM[e.f.kind]), x = B.x + B.dx * B.len * .8, y = B.y + B.dy * B.len * .8; rings.push({ glint: 1, f: e.f, x, y, r: e.red ? 84 : 56, col: e.red ? '255,36,20' : '255,250,235', t: 0, life: .45 }); },
   hit: e => { // cut line, blood along the cut, metal from armour, and a push of the camera with the blade
     const z = KIND[e.f.kind].size, y = -112 * z, x = e.f.x - e.dir * 8, A = e.dir > 0 ? e.ang : Math.PI - e.ang, H = e.heavy; cutMark(x, y, A, H ? 330 : 215, H ? 17 : 10); if (H) cutMark(x, y, A + .05, 430, 5, '255,70,40', .26); spray(x, y, A, e.metal ? (H ? 14 : 5) : H ? 34 : 15, H ? 900 : 620); if (e.metal) { sparks(x, y, H ? 34 : 16, e.dir, '255,214,140', H ? 1150 : 820); shards(x, y, H ? 9 : 3, e.dir, H ? 700 : 420); } else sparks(x, y, H ? 12 : 5, e.dir, '255,150,90', 640);
     strike(e.dir * cos(e.ang) * (H ? 1150 : 420), sin(e.ang) * (H ? 1000 : 330)); hurt(H ? 6 : 1.6); if (H) { punch = Math.max(punch, .045); dust(e.f.x, 7, 220); } },
@@ -180,45 +204,45 @@ const EV = {
 /** How the new body fights: told once for each kind in a run. */
 function bodyTip(k) { if (BODY[k][1] && !said['body' + k]) said.tip = now + 8; if (BODY[k][1]) tell('body' + k, `${KIND[k].name}: ${BODY[k][1]}`, 8); }
 /** What happens on the way of the beginner (?master). Whatever is missing here is shown as in the real game. */
-const BLUE = '150,218,255', motes = (x, n, w = 60) => { for (let i = 0; i < n; i++) add({ kind: 'ember', x: x + rnd(-w, w), y: rnd(-190, 0), vx: rnd(-40, 40), vy: rnd(-170, -30), life: rnd(.6, 1.6), size: rnd(1.2, 3.2), col: BLUE }); }, unhint = () => $('#hint').classList.remove('on');
+const BLUE = '150,218,255', motes = (x, n, w = 60) => { for (let i = 0; i < n; i++) add({ kind: 'ember', x: x + rnd(-w, w), y: rnd(-190, 0), vx: rnd(-40, 40), vy: rnd(-170, -30), life: rnd(.6, 1.6), size: rnd(1.2, 3.2), col: BLUE }); }, unhint = () => PATH ? forgetLesson() : $('#hint').classList.remove('on');
 /** What is said at a fight, by its number in the road: a line under the name, and a hint. The rest are only named. */
 const MEET = {
   0: ['“그 검은 네가 들 물건이 아니다.”', '<kbd>왼쪽 클릭</kbd> 베기 · <kbd>오른쪽 클릭</kbd> 막기'],
-  1: ['', '맞기 직전에 <kbd>오른쪽 클릭</kbd>으로 막으면 검에 푸른 기운이 붙습니다<br>그때 <kbd>왼쪽 클릭</kbd> 하면 훨씬 세게 벱니다'],
-  2: ['', '<kbd>Space</kbd> 구르기는 두 번까지 이어서 할 수 있습니다'],
-  4: ['쓰러뜨려야 앞으로 갈 수 있습니다', '첫 공격을 맞기 직전에 막으면 이어지는 공격은 검이 저절로 막습니다<br>검에 푸른 기운이 붙었을 때 베십시오'],
-  5: ['', '무기가 하얗게 빛나고 닿기 직전에 <kbd>오른쪽 클릭</kbd><br>검에 푸른 기운이 붙으면 바로 <kbd>왼쪽 클릭</kbd>'],
-  6: ['', '창은 멀리서 옵니다. 앞사람만 보지 마십시오'],
-  8: ['우두머리는 두 번씩 이어서 때립니다', '두 번째 공격은 조금 늦게 옵니다'],
-  9: ['쓰러뜨려야 앞으로 갈 수 있습니다', '붉게 빛나는 공격은 막을 수 없습니다. <kbd>Space</kbd>로 피하십시오<br>두 번까지 막으면 나머지는 검이 저절로 막습니다'],
-  10: ['', '붉게 빛나면 이제 물러서지 말고 적 쪽으로 <kbd>Space</kbd><br>등 뒤로 빠져나온 다음 <kbd>왼쪽 클릭</kbd>'],
-  14: ['쓰러뜨려야 앞으로 갈 수 있습니다', '느리지만 아주 무겁습니다. 망치가 빛날 때까지 기다리십시오'],
-  15: ['', '두 번 베인 적은 바로 되받아칩니다<br>무기가 빛나면 베기를 멈추고 막으십시오'],
-  19: ['쓰러뜨려야 앞으로 갈 수 있습니다', '땅을 타고 오는 빛은 닿기 직전에 막으면 되돌아갑니다<br>가만히 기다리는 자세일 때는 베지 마십시오'],
-  20: ['이제 이어지는 공격도 모두 직접 막아야 합니다', '검의 푸른 기운은 5초 동안 남습니다<br>두 번 모아서 베면 훨씬 셉니다'],
-  24: ['쓰러뜨려야 앞으로 갈 수 있습니다', '이어지는 공격을 끝까지 직접 받아 내십시오'],
-  25: ['', '올려 베기는 되받아치려는 적도 끊어 냅니다<br>두 번 베고 <kbd>왼쪽 클릭</kbd>을 떼지 마십시오'],
-  29: ['쓰러뜨려야 앞으로 갈 수 있습니다', '가장 큰 칼은 붉게 빛납니다. 적 쪽으로 <kbd>Space</kbd>'],
+  1: ['', '맞기 직전에 <kbd>오른쪽 클릭</kbd> 막으면 검이 푸르게 변합니다<br>그때 <kbd>왼쪽 클릭</kbd> 하면 세게 벱니다'],
+  2: ['', '<kbd>Space</kbd> 구르기는 두 번까지 이어집니다'],
+  4: ['', '첫 공격만 제때 막으십시오<br>이어지는 공격은 검이 저절로 막습니다'],
+  5: ['', '검이 푸르게 변하면 바로 <kbd>왼쪽 클릭</kbd>'],
+  6: ['', '창은 멀리서도 닿습니다'],
+  8: ['', '우두머리의 두 번째 공격은 늦게 옵니다'],
+  9: ['', '붉게 빛나는 공격은 막을 수 없습니다<br><kbd>Space</kbd> 굴러서 피하십시오'],
+  10: ['', '붉게 빛나면 적 쪽으로 <kbd>Space</kbd><br>등 뒤로 빠져나와 <kbd>왼쪽 클릭</kbd>'],
+  14: ['', '망치는 느리고 무겁습니다<br>빛날 때까지 기다리십시오'],
+  15: ['', '두 번 베인 적은 바로 되받아칩니다<br>무기가 빛나면 베지 말고 <kbd>오른쪽 클릭</kbd>'],
+  19: ['', '땅을 타고 오는 빛은 제때 막으면 되돌아갑니다<br>가만히 기다리는 자세일 때는 베지 마십시오'],
+  20: ['', '이제 이어지는 공격도 모두 직접 막아야 합니다'],
+  24: ['', '이어지는 공격을 끝까지 막으십시오'],
+  25: ['', '두 번 베고 <kbd>왼쪽 클릭</kbd> 누르고 있으면<br>되받아치려는 적도 올려 벱니다'],
+  29: ['', '가장 큰 칼은 붉게 빛납니다<br>적 쪽으로 <kbd>Space</kbd>'],
   34: ['두 번 쓰러뜨려야 합니다', ''],
-  35: ['', '검의 푸른 기운을 이제 세 번까지 모을 수 있습니다<br>세 번 모아서 베면 앞의 적을 모두 지나가며 벱니다'],
+  35: ['', '푸른 기운을 세 번 모아서 베면<br>앞의 적을 모두 지나가며 벱니다'],
   39: ['두 번 쓰러뜨려야 합니다', ''],
   40: ['“스승님은 이 길 끝에 계시다.”', ''],
-  44: ['“그때 그 검이구나.”', '푸른 기운을 모아서 베십시오. 두 번 쓰러뜨려야 합니다'],
+  44: ['“그때 그 검이구나.”', '푸른 기운을 모아서 베십시오<br>두 번 쓰러뜨려야 합니다'],
 };
 /** Those who stand there, in words: 기사와 창병들. */
 const crowd = w => { const n = {}; for (const k of w.squads.flat()) n[k] = (n[k] || 0) + 1; const L = Object.entries(n).sort((a, b) => KIND[b[0]].rank - KIND[a[0]].rank).slice(0, 2).map(([k, v]) => KIND[k].name + (v > 1 ? '들' : '')); return L.length < 2 ? L[0] : L[0] + ((L[0].charCodeAt(L[0].length - 1) - 44032) % 28 ? '과 ' : '와 ') + L[1]; };
 /** What the soul says before it goes in, by how many parts are mine already. */
 const COME = ['“운이 좋았다.”', '“두 번은 운이 아니지.”', '“이제 손이 덜 떨리는구나.”', '“제법 내 검을 닮았군.”', '“나라면 물러섰을 것이다.”', '“언제부터 나보다 먼저 움직였지?”', '“이젠 내가 네 검을 보고 있구나.”', '“이제 한 놈 남았다. 그놈은 내 제자였다.”', '“그건 내가 가르친 적이 없는데.”'];
-const soulSays = (s, d) => { say('', s, d); $('#sub').classList.add('soul'); };
+const soulSays = (s, d) => talk(game.ghost, s, d);
 const GROWN = [null,
-  ['세 번 이어서 벨 수 있습니다', '<kbd>왼쪽 클릭</kbd>을 세 번 이어 보십시오'],
-  ['붉은 공격도 받아 낼 수 있습니다', '붉은 공격이 올 때 적 쪽으로 <kbd>Space</kbd><br>등 뒤로 빠져나가며 받아 냅니다'],
-  ['한 걸음 더 들어갑니다', '한 번 베고 <kbd>왼쪽 클릭</kbd>을 떼지 않으면 멀리까지 찌릅니다<br><kbd>Space</kbd>로 구르면서 <kbd>왼쪽 클릭</kbd> 하면 파고들며 벱니다'],
-  ['네 번 이어서 벨 수 있습니다', '마지막 네 번째는 적을 뛰어넘듯 돌며 벱니다<br>검의 푸른 기운을 두 번까지 모을 수 있습니다'],
-  ['막는 적도 벨 수 있습니다', '두 번 베고 <kbd>왼쪽 클릭</kbd>을 떼지 않으면 아래에서 크게 올려 벱니다'],
-  ['내가 베면 영혼도 따라 벱니다', '한 번 벨 때마다 영혼이 바로 뒤따라 한 번 더 벱니다'],
-  ['다섯 번 이어서 벨 수 있습니다', '<kbd>왼쪽 클릭</kbd>을 다섯 번 이어 보십시오<br>검의 푸른 기운을 세 번까지 모을 수 있습니다'],
-  ['영혼과 하나가 되었습니다', '세 번 베고 <kbd>왼쪽 클릭</kbd>을 떼지 않으면 적을 지나가고 영혼이 반대쪽에서 벱니다']];
+  ['세 번 이어서 벨 수 있습니다', '<kbd>왼쪽 클릭</kbd> 세 번'],
+  ['붉은 공격도 받아 낼 수 있습니다', '붉은 공격이 올 때 적 쪽으로 <kbd>Space</kbd>'],
+  ['한 걸음 더 파고들 수 있습니다', '한 번 베고 <kbd>왼쪽 클릭</kbd> 누르고 있기<br>구르면서 <kbd>왼쪽 클릭</kbd>'],
+  ['네 번 이어서 벨 수 있습니다', '<kbd>왼쪽 클릭</kbd> 네 번 · 푸른 기운은 두 번까지 모입니다'],
+  ['막는 적도 벨 수 있습니다', '두 번 베고 <kbd>왼쪽 클릭</kbd> 누르고 있기'],
+  ['내가 베면 영혼도 따라 벱니다', '한 번 벨 때마다 한 번 더 벱니다'],
+  ['다섯 번 이어서 벨 수 있습니다', '<kbd>왼쪽 클릭</kbd> 다섯 번 · 푸른 기운은 세 번까지 모입니다'],
+  ['영혼과 하나가 되었습니다', '세 번 베고 <kbd>왼쪽 클릭</kbd> 누르고 있기']];
 /** The weapon of a strong foe breaks with him: one half stays in his hand, the other turns through the air and stands in the ground from then on. */
 const FLY = .66;
 function snap(f, dir) {
@@ -240,14 +264,14 @@ const EVP = {
   plant: e => { hurt(8); strike(0, 1300); dust(e.x, 16, 340); ringAt(e.x, -4, 260, hueOf(e.f), .4); sparks(e.x, -8, 18, 0, hueOf(e.f), 700); },
   erupt: e => { const C = hueOf({ kind: e.kind }); hurt(5); strike(0, 500); dust(e.x, 6, 220); sparks(e.x, -20, 10, 0, C, 900); for (let i = 0; i < 7; i++) add({ kind: 'ember', x: e.x + rnd(-40, 40), y: rnd(-120, 0), vx: rnd(-40, 40), vy: rnd(-460, -140), life: rnd(.3, .9), size: rnd(1.4, 3.8), col: C }); },
   moon: e => { hurt(6); strike(e.dir * 700, 0); dust(e.x, 14, 300); cutMark(e.x, -110, -1.2 * e.dir, 260, 20, '248,246,255', .24); rings.at(-1).halo = hueOf(e.f); },
-  slip: e => { ringAt(e.x, -70, 190, BLUE, .32); motes(e.x, 14, 50); tell('slip', '맞기 직전에 굴러도 검에 푸른 기운이 붙습니다<br>바로 <kbd>왼쪽 클릭</kbd> 하면 보스에게 파고들어 벱니다', 8); },
-  skid: e => { hurt(14); strike(e.dir * 1500, 400); punch = Math.max(punch, .12); flashT = Math.max(flashT, .04); halo(e.f.x, -112, e.dir > 0 ? -.3 : Math.PI + .3, 620, 16, '240,250,255', .34); dust(e.f.x, 26, 460); sparks(e.f.x, -10, 30, e.dir, '255,214,150', 1000); for (let i = 0; i < 6; i++) ghosts.push({ t: -i * .03, f: e.f, snap: null }); tell('skid', '연속 공격 중에 푸른 검으로 두 번 베면 공격이 끊깁니다', 7); },
+  slip: e => { ringAt(e.x, -70, 190, BLUE, .32); motes(e.x, 14, 50); tell('slip', '강한 적의 공격은 맞기 직전에 굴러도 검이 푸르게 변합니다<br>바로 <kbd>왼쪽 클릭</kbd> 하면 파고들며 벱니다', 8); },
+  skid: e => { hurt(14); strike(e.dir * 1500, 400); punch = Math.max(punch, .12); flashT = Math.max(flashT, .04); halo(e.f.x, -112, e.dir > 0 ? -.3 : Math.PI + .3, 620, 16, '240,250,255', .34); dust(e.f.x, 26, 460); sparks(e.f.x, -10, 30, e.dir, '255,214,150', 1000); for (let i = 0; i < 6; i++) ghosts.push({ t: -i * .03, f: e.f, snap: null }); tell('skid', '푸른 검으로 두 번 베면 연속 공격이 끊깁니다', 7); },
   grab: e => { hurt(8); ringAt(e.x, -60, 240, BLUE, .8); motes(e.x, 30); dust(e.x, 8); },
-  wave: e => { keep(e.n - 1); const [sub, hint] = MEET[e.n] || ['', ''], end = game.plan[e.n].end; say(crowd(game.plan[e.n]), sub, end ? 3.8 : sub ? 2.8 : 1.7); bossShow = 1; if (game.plan[e.n].boss) hurt(8); unhint(); if (hint) tell('meet' + e.n, hint, e.n ? 11 : 6); },
+  wave: e => { keep(e.n - 1); const [sub, hint] = MEET[e.n] || ['', ''], end = game.plan[e.n].end; const said1 = sub[0] === '“'; say(crowd(game.plan[e.n]), said1 ? '' : sub, sub && !said1 ? 2.8 : 1.7); if (said1) talk(speaker(), sub, end ? 4.2 : 3.6); bossShow = 1; if (game.plan[e.n].boss) hurt(8); unhint(); if (hint) tell('meet' + e.n, hint, e.n ? 11 : 6); },
   clear: e => { const w = game.plan[e.n]; if (w.strong) { unhint(); return; } tell('go' + e.n, '<kbd>D</kbd> 오른쪽으로 계속 가십시오', 5); },
   hostbroken: e => { hurt(14); redA = .8; if (!e.quiet) say('자세가 무너졌습니다', '', 1); },
-  broken: e => { EV.broken({ ...e }); if (!e.f.lives) { said.swap = 1; tell('fin', '무너진 적에게 <kbd>왼쪽 클릭</kbd> 하면 크게 벨 수 있습니다', 6); } },
-  line: e => { unhint(); if (e.n === 'known') say('', '“그 검에 아직 남아 있었나.”', 2.4); else if (e.n === 'yield') say('', '“이름 없는 자가 나를 물러서게 하는군. 길 끝에서 기다리겠다.”', 3.6); else if (e.n === 'proud') soulSays('“배우지도 않고 저자를 이기다니. 그래도 다음에는 나를 받아들이고 싸워라.”', 4.2); else soulSays('“저자가 나를 베었다.\n강한 자를 쓰러뜨리고, 그때마다 나를 받아들여라.”', 4.2); },
+  broken: e => { EV.broken({ ...e }); if (!e.f.lives) { said.swap = 1; tell('fin', '무너진 적에게 <kbd>왼쪽 클릭</kbd> 크게 베기', 6); } },
+  line: e => { unhint(); if (e.n === 'known') talk(speaker(), '그 검에 아직 남아 있었나.', 2.6); else if (e.n === 'yield') talk(speaker(), '이름 없는 자가 나를 물러서게 하는군. 길 끝에서 기다리겠다.', 3.8); else if (e.n === 'proud') soulSays('“배우지도 않고 저자를 이기다니. 그래도 다음에는 나를 받아들이고 싸워라.”', 4.2); else soulSays('“저자가 나를 베었다.\n강한 자를 쓰러뜨리고, 그때마다 나를 받아들여라.”', 4.2); },
   soulblock: e => { hurt(e.big ? 12 : 4); strike(e.dir * (e.big ? 1500 : 800), -300); punch = e.big ? .1 : .05; for (const [a, l, w] of [[-1.1, 260, 9], [.5, 200, 6]]) { cutMark(e.x, -124, a * e.dir, e.big ? l * 1.7 : l, e.big ? w * 1.7 : w, '232,248,255'); rings.at(-1).halo = '70,160,255'; } ringAt(e.x, -118, e.big ? 420 : 190, BLUE, e.big ? .6 : .3); sparks(e.x, -124, e.big ? 60 : 26, e.dir, BLUE, e.big ? 1300 : 900); motes(e.x, e.big ? 40 : 12); },
   soul: e => { kiAt = now; ringAt(e.x, -110, 120 + e.n * 50, BLUE, .34); if (e.under) { dust(e.x, 10, 240); ringAt(e.x, -60, 170, BLUE, .26); } if (e.n === game.cap) { hurt(4); said.full = now; } },
   /* the strong cut lands: this is where the blow taken in is given back */
@@ -263,13 +287,13 @@ const EVP = {
   speak: e => { hurt(9); ringAt(game.ghost.x, 2, 420, BLUE, .7); soulSays(COME[e.last ? 8 : e.part], 60); tell('come', '<kbd>왼쪽 클릭</kbd> 영혼을 검에 받아들입니다', 600); },
   parry: e => { EV.parry(e); punch = Math.max(punch, .11); hurt(7); ringAt(e.x, -124, 330, '226,244,255', .5); halo(e.x, -124, -.5 * e.dir, 420, 7, '240,250,255', .3); sparks(e.x, -124, 26, e.dir, '214,240,255', 1300); if (!auto) snd.play({ type: 'sweet' }); },
   die: e => { EV.die(e); if (e.f.strong) { if (!e.f.snapped) snap(e.f, e.dir); return; } let n = 0; for (const f of game.foes) if (f !== e.f && f.state !== 'dead' && !f.lives) { f.fear = 1.25; n++; } if (n && !auto) snd.play({ type: 'fear' }); },
-  finale: e => { hurt(14); unhint(); said.again = 0; dust(e.f.x, 14, 300); ringAt(e.f.x, -4, 360, '255,214,170', .6); say('', '“처음 그날의 검이다. 이번에도 받아 봐라.”', 3.6); tell('three', '나를 쓰러뜨렸던 세 번의 공격이 그대로 옵니다<br>맞기 직전에 <kbd>오른쪽 클릭</kbd>으로 세 번 받아 내세요', 14); },
-  again: e => { said['again' + e.n] = 0; say('', '“아직이다.”', 1.6); tell('again' + e.n, '받아 낸 공격은 그대로 남습니다<br>맞기 직전에 <kbd>오른쪽 클릭</kbd>', 8); },
-  duel: e => { hurt(16); flashT = .06; punch = .2; msgT = 0; unhint(); tell('duel', '<kbd>왼쪽 클릭</kbd>', 60); for (const r of [260, 460, 720]) ringAt(e.x, r > 600 ? -4 : -120, r, BLUE, .5 + r / 900); motes(game.host.x, 50, 90); if (!auto) snd.play({ type: 'sweet' }); },
+  finale: e => { hurt(14); unhint(); said.again = 0; dust(e.f.x, 14, 300); ringAt(e.f.x, -4, 360, '255,214,170', .6); talk(e.f, '처음 그날의 검이다. 이번에도 받아 봐라.', 3.6); tell('three', '첫날의 그 공격 세 번이 다시 옵니다<br>맞기 직전에 <kbd>오른쪽 클릭</kbd>', 14); },
+  again: e => { said['again' + e.n] = 0; talk(speaker(), '아직이다.', 1.6); tell('again' + e.n, '받아 낸 공격은 그대로 남습니다<br>맞기 직전에 <kbd>오른쪽 클릭</kbd>', 8); },
+  duel: e => { hurt(16); flashT = .06; punch = .2; msgT = 0; hush(); unhint(); tell('duel', '<kbd>왼쪽 클릭</kbd>', 60); for (const r of [260, 460, 720]) ringAt(e.x, r > 600 ? -4 : -120, r, BLUE, .5 + r / 900); motes(game.host.x, 50, 90); if (!auto) snd.play({ type: 'sweet' }); },
   mine: e => { hurt(6 + e.n * 4); punch = .06 + e.n * .03; strike(e.dir * (900 + e.n * 400), 0); const A = [0, .5, -.45, .04][e.n], a = e.dir > 0 ? A : Math.PI - A; halo(e.x, -114, a, 460 + e.n * 170, 12 + e.n * 5, '244,251,255', .4 + e.n * .06); halo(e.x, -114, a + .12, 380 + e.n * 120, 6, BLUE, .5); sparks(e.x, -114, 24 + e.n * 14, e.dir, BLUE, 1100); spray(e.x, -116, a, 14 + e.n * 8, 700); dust(game.host.x, 10, 300); for (let i = 0; i < 6; i++) ghosts.push({ t: -i * .02, f: game.host, snap: null }); if (e.n === 3) unhint(); if (!auto) snd.play({ type: 'hit', heavy: 1, metal: 1, n: e.n }); },
   final: e => { hurt(20); flashT = .1; punch = .22; strike(e.dir * 1800, 0); for (const [A, l] of [[.5, 900], [-.45, 900], [.04, 1300]]) halo(e.f.x, -114, A, l, 20, '246,252,255', .5); for (const r of [300, 520, 800]) ringAt(e.f.x, r > 700 ? -4 : -112, r, BLUE, .6); sparks(e.f.x, -114, 70, e.dir, BLUE, 1500); spray(e.f.x, -118, -.4, 40, 900); snap(e.f, e.dir); if (!auto) snd.play({ type: 'execute', f: e.f, end: true }); },
-  merge: () => { msgT = 0; unhint(); },
-  accept: e => { hurt(12); flashT = .06; punch = .12; for (const r of [220, 380, 560]) ringAt(e.f.x, r > 500 ? -4 : -110, r, BLUE, .5 + r / 900); motes(e.f.x, 80, 90); sparks(e.f.x, -120, 50, 0, BLUE, 900); if (e.last) { say(NAMES[9], '', 3.2); return; } const [t, h] = GROWN[e.part]; say(NAMES[e.part], t, 3.4); tell('grown' + e.part, h, 14); hpShow = 1; savePath(); },
+  merge: () => { msgT = 0; hush(); unhint(); },
+  accept: e => { hush(); hurt(12); flashT = .06; punch = .12; for (const r of [220, 380, 560]) ringAt(e.f.x, r > 500 ? -4 : -110, r, BLUE, .5 + r / 900); motes(e.f.x, 80, 90); sparks(e.f.x, -120, 50, 0, BLUE, 900); if (e.last) { say(NAMES[9], '', 3.2); return; } const [t, h] = GROWN[e.part]; say(NAMES[e.part], '', 1.7); tell('grown' + e.part, `<b class="new">${t}</b><br>${h}`, 14); hpShow = 1; savePath(); },
 };
 /** The soul beside its pupil: pale, seen through, brighter when it steps in. */
 function drawSpirit(dt, zk, sil) {
@@ -323,7 +347,7 @@ function step(real) {
 const nameOf = l => PATH ? NAMES[partOf(l)] : KIND[l.kind].name;
 function words(real, dt, h) {
   const p = game.phase, live = p === 'play'; $('#title').classList.toggle('on', p === 'title'); if (p === 'title' && !said.w) { said.w = 1; if (Object.keys(loadStages()).length) offer('low'); $('#title .go').textContent = picks ? '어디서 시작할지 고르십시오' : '화면을 클릭하면 시작합니다'; $('#wait').textContent = game.rev ? `${NAMEOF(game.rev)}${IGA(NAMEOF(game.rev))} 길 위에서 기다립니다` : ''; $('#reign').textContent = game.king.n > 1 && game.king.kind === 'emperor' ? '옥좌에는 맨 처음 버린 주인이 앉아 있습니다' : game.king.n > 1 ? `옥좌에는 ${KIND[game.king.kind].name}${IDA(KIND[game.king.kind].name)}던 ${KINGOF(game.king)}가 앉아 있습니다` : '길 끝의 옥좌에 황제가 앉아 있습니다'; if (PATH) { $('#title h1').style.textShadow = '0 0 .32em rgba(70,160,255,.7),0 .03em .1em #000'; $('#title p').innerHTML = '나는 길에서 검을 주웠을 뿐인 사람이다.<br>그 검에는 죽은 소드마스터의 영혼이 산다.'; $('#reign').textContent = '강한 적을 쓰러뜨릴 때마다 영혼을 받아들입니다'; $('#keys').innerHTML = '<kbd>A</kbd><kbd>D</kbd> 이동 <kbd>왼쪽 클릭</kbd> 베기 <kbd>오른쪽 클릭</kbd> 막기 <kbd>Space</kbd> 구르기 <kbd>Esc</kbd> 멈춤, 소리 조절'; } else if (TRY) $('#reign').textContent = '능력 시험판: 싸움 아홉 번, 능력 세 가지'; } $('#keys').classList.toggle('on', p === 'title' && !picks); $('#pick').classList.toggle('on', PATH && p === 'title'); if (drill && !paused) drillEnd(real); $('#hud').classList.toggle('on', live); $('#skills').classList.toggle('on', live && !PATH); $('#trait').classList.toggle('on', live && Object.values(game.skill).some(Boolean)); $('#line').classList.toggle('on', live); $('#gifts').classList.toggle('on', TRY && !PATH && live); $('#red').style.opacity = Math.max(redA, live && h.hp < h.max * .3 ? .35 + .15 * sin(now * 5) : 0);
-  msgT -= real; $('#msg').classList.toggle('on', msgT > 0 && live); $('#sub').classList.toggle('on', msgT > 0 && live); if (now > (said.end || 0) || !live || game.cut || game.last) $('#hint').classList.remove('on'); if (game.last) $('#last .t i').style.transform = `scaleX(${clamp(1 - game.last.t / game.last.len, 0, 1)})`;
+  msgT -= real; $('#msg').classList.toggle('on', msgT > 0 && live && !talking); $('#sub').classList.toggle('on', msgT > 0 && live); if (PATH) { showTalk(real, live); showLesson(real, live); } else if (now > (said.end || 0) || !live || game.cut || game.last) $('#hint').classList.remove('on'); if (game.last) $('#last .t i').style.transform = `scaleX(${clamp(1 - game.last.t / game.last.len, 0, 1)})`;
   $('#stagen').classList.toggle('on', live); if (live) { const c = game.plan[game.wave], n = Math.min(stages(game.plan), stageOf(game.plan, game.wave) + (game.fight ? 0 : 1)), t = game.fight && c.rev ? '돌아온 주인' : `${PATH ? '싸움' : '스테이지'} ${n} / ${stages(game.plan)}`, s = now < keptT ? PATH ? `저장했습니다. 껐다 켜도 싸움 ${keptAt}부터 이어집니다` : `저장했습니다. 죽어도 스테이지 ${keptAt}부터 할 수 있습니다` : ''; if (said.stage !== t + s) { said.stage = t + s; $('#stagen').innerHTML = `${t}<small>${s}</small>`; } }
   if (live) { const r = clamp(h.hp / h.max, 0, 1); hpShow = Math.max(r, hpShow - real * .5); $('#who').textContent = PATH ? NAMES[game.lineage.at(-1)?.part === 9 ? 9 : game.part] : KIND[h.kind].name; $('#hp i').style.transform = `scaleX(${r})`; $('#hp b').style.transform = `scaleX(${hpShow})`; for (let i = 0; i < ROLL.max; i++) $('#rolls').children[i].firstChild.style.transform = `scaleY(${i < game.rolls ? 1 : i === game.rolls ? game.rollT / ROLL.back : 0})`; $('#rolls').classList.toggle('bad', now < rollBad); $('#hp').classList.toggle('mend', game.mend > 0 && r < 1); $('#bal i').style.transform = `scaleX(${clamp(h.bal / h.balMax, 0, 1)})`;
     for (const [id, k] of [['#q', 'bandit'], ['#r', 'knight'], ['#f', 'spear']]) { const e = $(id), n = game.skill[k]; e.classList.toggle('lock', !n); e.children[0].style.transform = `scaleY(${n ? Math.min(1, game.cd[k] / SKILL[k].cd) : 0})`; e.children[1].textContent = n > 1 ? n : ''; e.children[3].textContent = n ? SKN[k] : `${PREY[k]} 죽이면`; }
