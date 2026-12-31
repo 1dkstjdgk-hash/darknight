@@ -1,5 +1,6 @@
 // What the strong foes do that no ordinary person can: they vanish, leap out of the picture, pass through me in one breath, spin through the air, break the ground.
 // Every one of these asks for one answer only. White: stop it. Red: roll, or do not stand there. No names are ever shown.
+// Whoever strikes with one of them begins where he stands, on whichever side of me that is: nobody goes to another place first (tools/place.mjs).
 import { P, POSE, MOVES, KIND, mix, clamp, lerp } from './sim.js';
 
 const cut = (dmg, bal, heavy) => ({ dmg, bal, heavy: heavy ? 1 : 0 });
@@ -8,8 +9,11 @@ const CROUCH = P({ cr: 40, ln: .5, hx: -18, hy: -30, sa: 190, fa: 40, fb: -46 })
 const LONG = { spear: 138, knight: 108, smith: 90, archbishop: 124, captain: 118, duke: 150, king: 126, emperor: 134, blade: 128 }, stuck = f => { const L = LONG[f.kind] || 110; return P({ cr: 38, ln: .5, hx: 46, hy: -34, sa: -Math.asin(Math.min(.96, 66 / L)) * 57.3, fa: 54, fb: -46 }); };
 /** How far around a landing, a spinning blade and a crack in the ground it hurts. */
 export const WIDE = { dive: 124, wheel: 80, burst: 62 };
+const DASH = 4800; // how fast somebody passes
 const TOP = 780; // how high somebody leaps: well out of the picture
-const quick = f => f.rage ? .88 : 1, inside = (g, x) => { const w = g.plan[g.wave]; return clamp(x, w.x - 640, w.x + 640); }, side = (g, f) => Math.sign(g.host.x - f.x) || f.dir;
+/** How far from the middle of the ground he may go: I stop at 720, so there is always room for him behind me. */
+const EDGE = 830;
+const quick = f => f.rage ? .88 : 1, inside = (g, x) => { const w = g.plan[g.wave]; return clamp(x, w.x - EDGE, w.x + EDGE); }, side = (g, f) => Math.sign(g.host.x - f.x) || f.dir;
 const warn = (g, f, red) => { if (f.warned) return; f.warned = true; f.red = !!red; g.say('warn', { f, red: !!red }); };
 /** The moment the blade meets me. True when I have stopped it. */
 const blow = (g, f, m) => { const n = g.parries; if (f.hit.has(g.host)) return false; f.dir = Math.sign(g.host.x - f.x) || f.dir; g.hitHost(f, g.host, m); return g.parries > n; };
@@ -43,25 +47,25 @@ const FEAT = {
       g.blend(f, stuck(f), dt, 20); if (c.t > c.fall + (f.queue.length ? .5 : .3)) end(g, f);
     },
   },
-  /** One step to the far side, a thin line through the air, and he has already passed. */
+  /** He crouches where he stands, a thin line through the air, and he has already passed. */
   pass: {
-    open(g, f, c) { c.d = side(g, f); const far = 380; let x = g.host.x - c.d * far; if (Math.abs(inside(g, x) - x) > 90) { c.d = -c.d; x = g.host.x - c.d * far; c.over = 1; f.off = 1; } c.a = f.x; c.b = inside(g, x); c.go = .86 * quick(f) + c.late; f.fast = 1; g.say('dart', { f, x: f.x }); },
+    open(g, f, c) { c.d = side(g, f); c.go = .70 * quick(f) + c.late; },
     step(g, f, c, dt) {
-      const h = g.host, A = .26; if (c.t < A) { const q = c.t / A; f.x = lerp(c.a, c.b, 1 - (1 - q) ** 3); f.dir = c.d; g.blend(f, CROUCH, dt, 26); return; } if (!c.set) { c.set = 1; f.off = 0; f.fast = 0; }
-      if (c.t < c.go) { f.dir = c.d; g.blend(f, BACK, dt, 20); f.eta = c.go + .06 - c.t; c.line = 1; if (f.eta < .47) warn(g, f, 0); return; }
-      if (!c.run) { c.run = c.t; c.a = f.x; c.e = inside(g, Math.max(0, (h.x - f.x) * c.d) * c.d + f.x + c.d * 290); f.fast = 1; f.pose = { ...PAST }; g.say('dart', { f, x: f.x, cut: 1 }); g.say('swing', { f, heavy: 1 }); }
-      const q = clamp((c.t - c.run) / .14, 0, 1); if (!c.end) { const x = lerp(c.a, c.e, q); if (!c.hit && (h.x - x) * c.d < 64) { c.hit = 1; if (Math.abs(h.x - f.x) < 520 && (h.x - c.a) * c.d > -30) { f.x = h.x - c.d * 60; f.dir = c.d; const n = g.parries; f.hit.has(h) || g.hitHost(f, h, cut(24, 20)); if (f.state !== 'feat') return; if (g.parries > n) { c.e = inside(g, h.x + c.d * 150); c.a = f.x; } } } f.x = lerp(c.a, c.e, q); f.dir = c.d; if (q >= 1) { c.end = c.t; f.fast = 0; f.vx = c.d * 260; } return; }
+      const h = g.host, A = .16; if (!f.warned) c.d = side(g, f); /* he turns with me until the sign, never after it */ if (c.t < A) { f.dir = c.d; g.blend(f, CROUCH, dt, 26); return; }
+      if (c.t < c.go) { f.dir = c.d; g.blend(f, BACK, dt, 20); f.eta = c.go - c.t + Math.max(0, Math.abs(h.x - f.x) - 64) / DASH; c.line = 1; if (f.eta < .47) warn(g, f, 0); return; }
+      if (!c.run) { c.run = c.t; c.a = f.x; c.e = inside(g, Math.max(0, (h.x - f.x) * c.d) * c.d + f.x + c.d * 290); c.L = Math.max(.1, Math.abs(c.e - f.x) / DASH); f.fast = 1; f.pose = { ...PAST }; g.say('dart', { f, x: f.x, cut: 1 }); g.say('swing', { f, heavy: 1 }); }
+      const q = clamp((c.t - c.run) / c.L, 0, 1); if (!c.end) { const x = lerp(c.a, c.e, q); if (!c.hit && (h.x - x) * c.d < 64) { c.hit = 1; if ((h.x - c.a) * c.d > -30) { f.x = h.x - c.d * 60; f.dir = c.d; const n = g.parries; f.hit.has(h) || g.hitHost(f, h, cut(24, 20)); if (f.state !== 'feat') return; if (g.parries > n) { c.e = inside(g, h.x + c.d * 150); c.a = f.x; } } } f.x = lerp(c.a, c.e, q); f.dir = c.d; if (q >= 1) { c.end = c.t; f.fast = 0; f.vx = c.d * 260; } return; }
       g.blend(f, PAST, dt, 8); if (c.t > c.end + .24) { f.dir = side(g, f); end(g, f); }
     },
   },
   /** The whole body becomes a wheel with a blade on it. Under it there is room. */
   wheel: {
-    open(g, f, c) { c.d = side(g, f); c.a = f.x; let x = g.host.x - c.d * 340; if (Math.abs(inside(g, x) - x) > 80) x = f.x; c.b = Math.abs(g.host.x - f.x) > 330 ? f.x : inside(g, x); c.go = .62 * quick(f) + c.late; c.spin = 0; f.fast = 1; f.off = 1; g.say('leap', { f, x: f.x }); },
+    open(g, f, c) { c.d = side(g, f); c.go = .62 * quick(f) + c.late; c.spin = 0; f.fast = 1; f.off = 1; g.say('leap', { f, x: f.x }); },
     step(g, f, c, dt) {
-      const h = g.host, V = 720; if (c.t < c.go) { const q = clamp(c.t / Math.min(.4, c.go), 0, 1); f.x = lerp(c.a, c.b, 1 - (1 - q) ** 2); if (c.t < c.go - .2) c.d = side(g, f); f.dir = c.d; c.spin += dt * lerp(6, 25, c.t / c.go); f.pose = { ...SPIN, up: 70 * Math.sin(Math.PI * Math.min(1, q) * .5), rot: c.spin }; f.eta = Math.max(0, (h.x - f.x) * c.d - 70) / V + c.go - c.t; if (f.eta < .52) warn(g, f, 1); return; }
+      const h = g.host, V = 720; if (c.t < c.go) { const q = clamp(c.t / Math.min(.4, c.go), 0, 1); if (!f.warned) c.d = side(g, f); f.dir = c.d; c.spin += dt * lerp(6, 25, c.t / c.go); f.pose = { ...SPIN, up: 70 * Math.sin(Math.PI * Math.min(1, q) * .5), rot: c.spin }; f.eta = Math.max(0, (h.x - f.x) * c.d - 70) / V + c.go - c.t; if (f.eta < .52) warn(g, f, 1); return; }
       if (!c.e) { c.e = inside(g, f.x + c.d * (Math.max(80, (h.x - f.x) * c.d) + 300)); g.say('dart', { f, x: f.x, cut: 1 }); } f.eta = Math.max(0, (h.x - f.x) * c.d - 70) / V; if (f.eta < .52) warn(g, f, 1);
-      f.x += c.d * V * dt; c.spin += dt * 25; f.dir = c.d; f.pose = { ...SPIN, up: 40, rot: c.spin }; if (Math.abs(h.x - f.x) < WIDE.wheel && !f.hit.has(h)) { const d = f.dir; g.hitHost(f, h, cut(30, 30, 1)); if (f.state !== 'feat') return; f.dir = d; }
-      if ((c.e - f.x) * c.d > 0) return; f.off = 0; f.fast = 0; f.pose = { ...stuck(f) }; f.vx = c.d * 240; g.say('land', { x: f.x, f, hard: 1 }); f.feat = { k: 'rest', t: 0, T: .34 };
+      f.x += c.d * V * dt; c.spin += dt * 25; f.dir = c.d; f.pose = { ...SPIN, up: 40, rot: c.spin }; if (Math.abs(h.x - f.x) < WIDE.wheel && (h.x - f.x) * c.d > -24 && !f.hit.has(h)) { /* whoever has got behind him is safe */ const d = f.dir; g.hitHost(f, h, cut(30, 30, 1)); if (f.state !== 'feat') return; f.dir = d; }
+      if ((c.e - f.x) * c.d > 0 && c.t < c.go + 2.4) return; f.off = 0; f.fast = 0; f.pose = { ...stuck(f) }; f.vx = c.d * 240; g.say('land', { x: f.x, f, hard: 1 }); f.feat = { k: 'rest', t: 0, T: .34 };
     },
   },
   rest: { step(g, f, c, dt) { g.blend(f, stuck(f), dt, 12); if (c.t > c.T) { f.dir = side(g, f); end(g, f); } } },
@@ -75,10 +79,10 @@ const FEAT = {
   },
   /** A cut so wide that it leaves the blade and goes on along the ground. Stopped in the last moment it goes back. */
   wave: {
-    open(g, f, c) { c.d = side(g, f); c.a = f.x; const x = g.host.x - c.d * 360; c.b = Math.abs(g.host.x - f.x) > 330 || Math.abs(inside(g, x) - x) > 120 ? f.x : inside(g, x); c.go = .58 * quick(f) + c.late; f.fast = c.b !== f.x ? 1 : 0; if (f.fast) g.say('dart', { f, x: f.x }); },
+    open(g, f, c) { c.go = .58 * quick(f) + c.late; },
     step(g, f, c, dt) {
-      if (c.t < c.go) { const q = clamp(c.t / .26, 0, 1); f.x = lerp(c.a, c.b, 1 - (1 - q) ** 3); if (q >= 1) f.fast = 0; f.dir = side(g, f); g.blend(f, MOVES.a2.k[0][1], dt, 18); f.eta = c.go - c.t + Math.max(0, Math.abs(g.host.x - f.x) - 110) / 780; if (f.eta < .48) warn(g, f, 0); return; }
-      if (!c.out) { c.out = 1; f.eta = 9; f.pose = { ...MOVES.a2.k[1][1] }; g.shots.push({ x: f.x + f.dir * 80, dir: f.dir, t: 0, hit: f.hit, kind: f.kind, ease: f.ease, moon: 1, from: f }); g.say('swing', { f, heavy: 1 }); g.say('moon', { x: f.x + f.dir * 80, dir: f.dir, f }); }
+      if (c.t < c.go) { f.dir = side(g, f); g.blend(f, MOVES.a2.k[0][1], dt, 18); f.eta = c.go - c.t + Math.max(0, Math.abs(g.host.x - f.x) - 110) / 780; if (f.eta < .48) warn(g, f, 0); return; }
+      if (!c.out) { c.out = 1; f.eta = 9; f.pose = { ...MOVES.a2.k[1][1] }; const at = f.x + f.dir * clamp(Math.abs(g.host.x - f.x) - 60, 10, 80); /* never behind me */ g.shots.push({ x: at, dir: f.dir, t: 0, hit: f.hit, kind: f.kind, ease: f.ease, moon: 1, from: f }); g.say('swing', { f, heavy: 1 }); g.say('moon', { x: at, dir: f.dir, f }); }
       g.blend(f, MOVES.a2.k[2][1], dt, 10); if (c.t > c.go + .3) end(g, f);
     },
   },

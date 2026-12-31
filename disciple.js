@@ -48,8 +48,8 @@ const FAR = [1, 1.06, 1.14, 1.24];
 
 // Strong foes. Every one has to be beaten: only then the soul gives its next part. ~ comes late, ! must be rolled.
 const T = (tell, steps, rest, o = {}) => ({ tell, steps: steps.split(' '), rest, on: 1, near: 60, far: 620, ...o });
-/** A row that begins from any distance. */
-const F = (tell, steps, rest, o = {}) => T(tell, steps, rest, { far: 1400, ...o });
+/** A row that begins from any distance, where he stands: he does not step back for it unless we stand in one another. */
+const F = (tell, steps, rest, o = {}) => T(tell, steps, rest, { far: 1400, near: -10, ...o });
 const ROWS = {
   // @: what no ordinary person can do (feats.js). Everyone has his own way: the spear comes from above, the knight from the sides, the smith from below, the archbishop with light and from behind.
   spear: [F('level', '@vault s1~', 1.8), F('back', '@dive s1~', 1.8), F('level', 's1 @vault s2~', 1.8), F('back', '@vault @dive', 1.9)],
@@ -133,6 +133,7 @@ export class Disciple extends Game {
   set(f, s) { if (f.feat) drop(f); super.set(f, s); }
   crack(f) { if (f.big) this.marks = []; super.crack(f); }
   update(real, inp) {
+    if (inp.guardEdge && this.phase === 'play' && !this.scene && !this.prey()) { this.buf.atk = this.late = 0; if (inp.atk) inp = { ...inp, atk: 0 }; } /* whoever blocks means it: a click still waiting, even from the moment a cut makes time stand still, must not swallow the block */
     if (this.par > 0) { /* a blow stopped: time nearly stands still and comes back by itself. A click in the first moment is kept, so that nobody misses the moment by clicking fast; then the blade snaps out of it */
       if (inp.atk) this.late = 1; inp = { ...inp, atk: 0 }; if (this.stop <= 0) { this.par -= real; this.parT += real; const q = clamp(1 - this.par / this.parL, 0, 1); this.slow = .05; this.slowK = .2 + .8 * q * q * q; if (this.late && (this.parT > SLOWEST || this.par <= 0)) { inp.atk = 1; this.par = 0; this.slow = 0; } if (this.par <= 0) this.late = 0; } }
     if (this.scene && this.phase === 'play') { this.heldT = 0; if (this.scene.k === 'duel') { const c = this.scene; c.buf = inp.atk ? .5 : (c.buf || 0) - real; } for (const f of [this.host, ...this.foes]) { f.flash = Math.max(0, f.flash - real); f.flinch = Math.max(0, (f.flinch || 0) - real); } if (this.stop > 0) { this.stop -= real; return 0; } if (this.slow > 0) this.slow -= real; const dt = real * (this.slow > 0 ? this.slowK : 1); this.t += dt; for (const b of this.bodies) if (b.air || b.t < 2.6) this.stepBody(b, dt); this.settleDead(dt); this.stepScene(dt, inp); this.shade2(dt); return dt; }
@@ -167,6 +168,7 @@ export class Disciple extends Game {
 
   stepHost(dt, inp) {
     const h = this.host; if (this.fin && this.fight && this.fin.n < 3 && !this.scene) { this.soul = this.fin.n; this.soulT = HOLD; } this.soulT -= dt; if (this.soul && this.soulT < 0) { this.soul--; this.soulT = 1; } if (this.slide) { const s = this.slide; h.x += s.v * dt; s.v *= Math.exp(-(s.k || 9) * dt); if ((s.t -= dt) < 0) this.slide = null; }
+    if (h.state === 'move' && h.name !== 'kill' && !/^w\d/.test(h.name) && h.guardT < h.t + .02 && (inp.guard || h.guardT < .3) && (h.mt < h.move.hit[0] - .03 || h.mt > h.move.hit[0] + .05)) this.set(h, 'guard'); /* a block asked for while the blade was passing comes right after it, even after a short press */
     if (h.state === 'guard' && !inp.guard && h.guardT < .55 && this.nearing()) inp = { ...inp, guard: 1 }; /* a short press holds here as well */
     const m = h.move, free = h.state === 'idle' || h.state === 'guard' || h.state === 'move' && h.mt > m.next || h.state === 'parry' && h.t > .05 || h.state === 'roll' && h.t > .24, press = inp.atk || (h.state === 'roll' || h.state === 'parry') && this.buf.atk > 0; /* a click during a roll is kept until it can be used */
     if (inp.roll) { const n = this.near(h, 420); h.toward = !!n && Math.sign(n.x - h.x) === (inp.mx ? Math.sign(inp.mx) : h.dir); h.under = false; }

@@ -280,7 +280,7 @@ wake(f) { const v = this.rev, k = Math.min(16, v.kills), grudge = Math.min(3, v.
     // Only one marked foe follows; the others are left where they lie.
     if (!this.fight) for (const f of this.foes) if (f.weak && f.state !== 'dead' && !f.follow && Math.abs(f.x - h.x) > 560) { this.set(f, 'dead'); f.t = 0; }
     // Nobody ends up where the owner cannot go.
-    const w = this.plan[this.wave]; if (this.fight) for (const f of this.foes) { const o = f.x - w.x; if (Math.abs(o) > 690 && (f.weak || f.state !== 'idle' && f.state !== 'move')) f.x -= Math.sign(o) * Math.min(Math.abs(o) - 690, 15); }
+    const w = this.plan[this.wave]; if (this.fight) for (const f of this.foes) { const o = f.x - w.x, far = f.big ? 836 : 690; /* a strong one may stand behind me even when I am at the very edge */ if (Math.abs(o) > far && (f.weak || f.state !== 'idle' && f.state !== 'move')) f.x -= Math.sign(o) * Math.min(Math.abs(o) - far, 15); }
     if (this.fight) h.x = clamp(h.x, w.x - 720, w.x + 720); else h.x = Math.max(h.x, w ? w.x - 860 : -120); for (const f of this.foes) if (f.follow && Math.abs(f.x - h.x) > 760) f.x = h.x - Math.sign(h.x - f.x) * 760;
   }
   /** A cut that runs along the ground. It can be blocked, rolled through, or thrown back. */
