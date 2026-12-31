@@ -147,7 +147,7 @@ export class Cut extends Disciple {
   // ---- scenes
   stepScene(dt, inp) {
     const c = this.scene, h = this.host; if (c.k === 'dawn') { this.stepDawn(dt, inp, c, h); return; } super.stepScene(dt, inp); if (!c.mid) return;
-    const f = c.f; f.t += dt; this.blend(f, c.p === 'out' || c.p === 'in' ? this.idle(f) : { ...MOVES.h2.k[0][1], cr: 6 + Math.sin(this.t * 2) * 1.5 }, dt, 4); if (!c.p || c.p === 'wait') { this.blend(h, POSE.broken, dt, 40); } if (!this.scene) { f.pcd = .5; f.cd = .5; f.x = clamp(f.x, h.x - 520, h.x + 520); h.dir = Math.sign(f.x - h.x) || 1; this.say('again2', { f }); }
+    const f = c.f; f.t += dt; this.blend(f, c.p === 'out' || c.p === 'in' ? this.idle(f) : { ...MOVES.h2.k[0][1], cr: 6 + Math.sin(this.t * 2) * 1.5 }, dt, 4); if (!c.p || c.p === 'wait') { this.blend(h, POSE.broken, dt, 40); } if (!this.scene) { f.pcd = .5; f.cd = .5; f.x = clamp(f.x, h.x - 520, h.x + 520); h.dir = Math.sign(f.x - h.x) || 1; }
   }
   stepDawn(dt, inp, c, h) {
     const f = c.f, t = c.tree, go = p => { c.p = p; c.t = 0; }, once = (k, fn) => { if (!c[k]) { c[k] = 1; fn(); } }; c.t += dt * (c.fast ? 2.4 : 1); f.t += dt;
