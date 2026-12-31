@@ -1,7 +1,7 @@
 // The trial of another frame (?master): nobody's body is stolen. An ordinary person picks up a sword in which a dead sword master lives,
 // and takes in a part of that soul after every strong foe that falls. Built on the rules of sim.js, which know nothing about it.
 import { Game, KIND, MOVES, IMPACT, FIRM, OF, POSE, P, poseAt, mix, clamp, lerp, runPose, STEP, FIRST_KING } from './sim.js';
-import { feat, stepFeat, stepMarks, isFeat, drop, threat } from './feats.js';
+import { feat, stepFeat, stepMarks, isFeat, drop, threat, coming } from './feats.js';
 
 // What the hero is after 0, 1, 2 and 3 parts of the soul. foe is never used for fighting.
 const hero = (name, o) => ({ name, rank: 2, light: 1, size: 1, foe: KIND.farmer.foe, fam: 'hero', ...o });
@@ -110,6 +110,8 @@ export const RAW = [[.42, .33], [.42, .33], [.45, .36], [.38, .30], [.73, .63]];
 export const WEAR = [[.4, 1.7], [.3, 1.5], [.18, 1.1], [.18, 1.1], [.4, 1.58]];
 /** What one great cut takes from somebody whose stance is broken, as a part of all his life. */
 export const BITE = .25;
+/** How long before it reaches me the slowing begins (Disciple.show). */
+const LEAD_IN = .27;
 export const HOLD = 5, WINDOW = .28;
 /** The slow moment lasts at least this long, however fast I click; and a guard raised this short before the blow still gets a short one. */
 const SLOWEST = .26, EARLY = .5;
@@ -135,7 +137,26 @@ export class Disciple extends Game {
 
   set(f, s) { if (f.feat) drop(f); super.set(f, s); }
   crack(f) { if (f.big) this.marks = []; super.crack(f); }
+  /** The first time something new is about to reach me, time slows until I press what answers it; that is all the teaching there is. coach: the set of what has been shown already (none in the tests: then nothing of this happens). */
+  show(real, inp) {
+    const h = this.host, a = this.shown, stop = () => { this.guide = null; };
+    if (a) { /* it was the right button: nothing may spoil it now */ if ((a.t -= real) > 0 && this.parries === a.p && h.state !== 'hurt') return [real, a.key === 'guard' ? { ...NONE, guard: 1 } : inp.guard ? { ...inp, atk: 0, roll: 0 } : { ...NONE, mx: inp.mx }]; this.shown = null; if (a.k === 'white' && this.parries > a.p && this.soul && !this.coach.has('cut')) { this.guide = { k: 'cut', key: 'atk', f: a.f, t: 0 }; this.say('guide', this.guide); } }
+    let G = this.guide; if (this.scene || !this.fight || this.fin || h.state === 'dead' || this.plan[this.wave].pro) { stop(); return [real, inp]; }
+    if (!G) {
+      if (this.par > 0 || this.stop > 0 || h.inv > .05 || !['idle', 'guard', 'move', 'parry', 'roll'].includes(h.state) || h.state === 'roll' && h.t < .2 || h.state === 'move' && h.name === 'kill') return [real, inp];
+      const c = coming(this).filter(c => c.k !== 'plain' && !this.coach.has(c.k) && c.eta < LEAD_IN).sort((a, b) => a.eta - b.eta)[0]; if (!c) return [real, inp];
+      G = this.guide = { ...c, t: 0, want: 0 }; if (c.key !== 'wait') { this.set(h, 'idle'); h.pose.rot = 0; h.vx = 0; this.slide = null; } this.buf.atk = this.buf.roll = 0; this.say('guide', G);
+    }
+    G.t += real; const hit = G.key === 'guard' ? inp.guardEdge : G.key === 'roll' ? inp.roll : G.key === 'atk' ? inp.atk : inp.guardEdge || inp.roll; if (!hit && (inp.atk || inp.guardEdge || inp.roll)) this.say('wrong', G);
+    if (G.key === 'atk') { if (!hit || G.t < .12) return [real * .03, NONE]; this.coach.add(G.k); stop(); this.say('learned', G); return [real, { ...NONE, atk: 1 }]; }
+    if (G.key === 'wait') { if (G.f.state === 'bait' && G.t < 5) return [real * .6, NONE]; /* until he gives up waiting: then he is open */ this.coach.add(G.k); stop(); this.say('learned', G); return [real, { ...inp, atk: 0 }]; }
+    const c = coming(this).find(c => c.k === G.k && c.f === G.f); if (!c) { stop(); return [real, inp]; } G.eta = c.eta; if (G.key === 'guard' || G.k === 'wheel') h.dir = c.way; if (hit) { G.want = 1; G.mx = inp.mx; }
+    if (!G.want) return [real * clamp((c.eta - .05) * 2, 0, .35), NONE]; if (c.eta > .11) return [real * .7, NONE];
+    this.coach.add(G.k); stop(); this.set(h, 'idle'); h.inv = 0; this.pressT = -9; this.sharpT = 0; this.rolls = Math.max(1, this.rolls); this.rollGap = 0; this.shown = { k: G.k, key: G.key, f: G.f, t: .4, p: this.parries }; this.say('learned', G);
+    return [real, G.key === 'guard' ? { ...NONE, guard: 1, guardEdge: 1 } : { ...NONE, roll: 1, mx: G.k === 'wheel' || G.k === 'red' ? c.way : G.mx || c.way }];
+  }
   update(real, inp) {
+    if (this.coach && this.phase === 'play') [real, inp] = this.show(real, inp);
     this.rt = (this.rt || 0) + real; if (inp.guardEdge) { const left = (this.sharpT || 0) - this.host.guardT; this.press = this.rt - (this.pressT ?? -9) < CALM ? Math.min((this.press || 0) + 1, 3) : 0; this.sharpT = Math.max(OPEN[this.press], left); /* a second press never takes away what is left of the first */ this.pressT = this.rt; if (this.phase === 'play' && !this.scene) this.say('raise', { n: this.press, f: this.host }); } /* in seconds of the player: a slowed world gives nobody more presses */
     if (inp.guardEdge && this.phase === 'play' && !this.scene && !this.prey()) { this.buf.atk = this.late = 0; if (inp.atk) inp = { ...inp, atk: 0 }; } /* whoever blocks means it: a click still waiting, even from the moment a cut makes time stand still, must not swallow the block */
     if (this.par > 0) { /* a blow stopped: time nearly stands still and comes back by itself. A click in the first moment is kept, so that nobody misses the moment by clicking fast; then the blade snaps out of it */
@@ -160,8 +181,8 @@ export class Disciple extends Game {
   furious(f) { return !f.rage && !f.fin && f.lives === 1 && f.hp < f.max / 2 && (f.state === 'idle' || f.state === 'guard' || f.state === 'tired' || f.state === 'hurt' && f.t > .2); }
   enrage(f) { f.rage = 1; f.phase++; f.bal = 0; f.queue = []; f.chain = 0; f.pat = null; f.was = null; this.set(f, 'rise'); f.pcd = .2; }
   /** The rows of this trial instead of those of the real bosses. */
-  scheme(f, D) { if (f.fin) { this.set(f, 'tell'); f.pat = f.was = FIRST_ROW; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; } const R = f.lead ? LEAD[KIND[f.kind].fam] : ROWS[f.kind], all = f.above ? [FIRST_ROW] : R.filter(p => p.on <= f.phase && (p !== f.was || R.length < 2) && D < p.far); if (!all.length || this.crossed(f)) return false; f.rip = 0; const p = f.kind === 'blade' && !f.was ? FIRST_ROW : all[Math.floor(this.rnd() * all.length)]; this.set(f, 'tell'); f.pat = f.was = p; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; }
-  start(f, name) { if (!f.host && !f.chain) f.row = 0; if (isFeat(name)) { feat(this, f, name); return; } super.start(f, name); if (f.host) { f.beat = 0; f.ran = false; if (name !== 'kill') f.move = { ...f.move, reach: f.move.reach * FAR[this.step] }; } }
+  scheme(f, D) { f.trick = null; if (f.fin) { this.set(f, 'tell'); f.pat = f.was = FIRST_ROW; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; } const R = f.lead ? LEAD[KIND[f.kind].fam] : ROWS[f.kind], all = f.above ? [FIRST_ROW] : R.filter(p => p.on <= f.phase && (p !== f.was || R.length < 2) && D < p.far); if (!all.length || this.crossed(f)) return false; f.rip = 0; const p = f.kind === 'blade' && !f.was ? FIRST_ROW : all[Math.floor(this.rnd() * all.length)]; this.set(f, 'tell'); f.pat = f.was = p; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; }
+  start(f, name) { if (!f.host && !f.chain) f.row = 0; if (isFeat(name)) { feat(this, f, name); f.trick = f.feat.k; return; } f.sly = ['blink', 'vault'].includes(f.trick) ? f.trick : null; f.trick = null; super.start(f, name); if (f.host) { f.beat = 0; f.ran = false; if (name !== 'kill') f.move = { ...f.move, reach: f.move.reach * FAR[this.step] }; } }
   /** Practice without dying: whoever would fall stands with all his life again. */
   fall(a) { if (!this.safe) { super.fall(a); return; } const h = this.host; this.falls = (this.falls || 0) + 1; h.hp = h.max; h.bal = 0; h.inv = 1; if (h.state === 'broken') this.set(h, 'idle'); this.mend = .4; }
   /** Nobody is spared here. */

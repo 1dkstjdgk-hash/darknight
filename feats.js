@@ -100,6 +100,23 @@ function end(g, f) { drop(f); const q = f.queue.shift(); if (q) { f.chain = 1; g
 export function stepMarks(g, dt) {
   const h = g.host; for (const m of g.marks) { m.t += dt; if (m.t < m.T || m.up) continue; m.up = 1; g.say('erupt', { x: m.x, kind: m.kind }); if (Math.abs(h.x - m.x) < WIDE.burst) g.hitHost({ x: m.x + (h.x < m.x ? 6 : -6), dir: h.x < m.x ? -1 : 1, kind: m.kind, name: 'slam', hit: m.hit, vx: 0, bal: 0, balMax: 1e9, ease: m.f.ease, mark: 1 }, h, cut(26, 26, 1)); } g.marks = g.marks.filter(m => m.t < m.T + .55);
 }
+/** What is about to reach me, how soon in truth, and what answers it: for the one time each of these is shown slowly. */
+export function coming(g) {
+  const h = g.host, out = [], put = (k, key, f, eta, way) => out.push({ k, key, f, eta, way: way || Math.sign(f.x - h.x) || h.dir }), centre = Math.sign(g.plan[g.wave].x - h.x) || 1;
+  for (const m of g.marks) if (!m.up && !m.hit.has(h) && Math.abs(m.x - h.x) < WIDE.burst) put('burst', 'roll', m.f, m.T - m.t, centre);
+  for (const s of g.shots) if (s.moon && !s.back && !s.hit.has(h) && Math.sign(h.x - s.x) === s.dir) put('wave', 'guard', s.from, (Math.abs(h.x - s.x) - 44) / 780, -s.dir);
+  for (const f of g.foes) {
+    if (f.fin || f.above || f.hit?.has(h)) continue; const D = Math.abs(h.x - f.x), c = f.feat;
+    if (f.state === 'bait') put('bait', 'wait', f, 0);
+    else if (f.state === 'feat') {
+      if (c.k === 'pass' && !c.hit && !c.end) put('pass', 'guard', f, (c.run ? 0 : c.go - c.t) + Math.max(0, D - 64) / DASH, -c.d);
+      if (c.k === 'wheel' && (h.x - f.x) * c.d > 0) put('wheel', 'roll', f, Math.max(0, c.go - c.t) + Math.max(0, D - WIDE.wheel) / 720, -c.d);
+      if (c.k === 'dive' && f.warned && !c.hit && D < WIDE.dive) put('dive', 'roll', f, c.fall - c.t, centre);
+      if (c.k === 'wave' && !c.out) put('wave', 'guard', f, c.go - c.t + Math.max(0, D - clamp(D - 60, 10, 80) - 44) / 780);
+    } else if (f.state === 'move' && f.mt < f.move.hit[0] && !f.move.shot && D < f.move.reach + KIND[f.kind].foe.reach + 40) put(f.sly || (f.strong ? 'plain' : f.move.heavy ? 'red' : 'white'), f.move.heavy ? 'roll' : 'guard', f, f.left ?? 9);
+  }
+  return out;
+}
 /** For the test players: what is coming, and what would answer it. */
 export function threat(g) {
   const h = g.host; for (const m of g.marks) if (!m.up && Math.abs(m.x - h.x) < WIDE.burst + 14) return { key: m, walk: Math.sign(h.x - m.x) || 1, eta: m.T - m.t };
