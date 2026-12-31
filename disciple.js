@@ -1,7 +1,8 @@
 // The trial of another frame (?master): nobody's body is stolen. An ordinary person picks up a sword in which a dead sword master lives,
 // and takes in a part of that soul after every strong foe that falls. Built on the rules of sim.js, which know nothing about it.
-import { Game, KIND, MOVES, IMPACT, FIRM, OF, POSE, P, poseAt, mix, clamp, lerp, runPose, STEP, FIRST_KING } from './sim.js';
-import { feat, stepFeat, stepMarks, isFeat, drop, threat, coming } from './feats.js';
+import { Game, KIND, MOVES, IMPACT, FIRM, OF, POSE, P, poseAt, mix, clamp, lerp, runPose, STEP, FIRST_KING, CALM } from './sim.js';
+import { feat, stepFeat, isFeat, drop, threat } from './feats.js';
+import { stepFire, stepLines, refuge } from './ways.js';
 
 // What the hero is after 0, 1, 2 and 3 parts of the soul. foe is never used for fighting.
 const hero = (name, o) => ({ name, rank: 2, light: 1, size: 1, foe: KIND.farmer.foe, fam: 'hero', ...o });
@@ -51,33 +52,36 @@ const T = (tell, steps, rest, o = {}) => ({ tell, steps: steps.split(' '), rest,
 /** A row that begins from any distance, where he stands: he does not step back for it unless we stand in one another. */
 const F = (tell, steps, rest, o = {}) => T(tell, steps, rest, { far: 1400, near: -10, ...o });
 const ROWS = {
-  // @: what no ordinary person can do (feats.js). Everyone has his own way: the spear comes from above, the knight from the sides, the smith from below, the archbishop with light and from behind.
+  // @: what no ordinary person can do. Everyone asks something else, and nobody borrows from another (feats.js: spear, knight; ways.js: the rest).
   spear: [F('level', '@vault s1~', 1.8), F('back', '@dive s1~', 1.8), F('level', 's1 @vault s2~', 1.8), F('back', '@vault @dive', 1.9)],
   knight: [F('back', '@pass @pass~', 1.8), F('back', '@pass @wheel~', 1.8), F('back', '@wheel k1~', 1.8), F('high', 'k1 @pass k1~', 1.8)],
-  smith: [F('high', '@burst h1~', 1.8), F('high', '@dive @burst', 1.9), F('high', 'h1 @dive', 1.8), F('high', 'h1 h2~ @burst', 1.9)],
-  archbishop: [F('level', '@blink t1~ @burst', 1.8), F('down', '@burst t1 @blink t2~', 1.8), F('bait', 'mr @blink t1~', 1.6, { bait: 1, far: 260 }), F('level', '@blink t1 @blink t2~', 1.7)],
-  captain: [F('level', '@blink k1 @pass~', 1.7), F('back', '@pass @pass~', 1.7), F('level', '@pass @blink k1~', 1.8), F('high', 'k1 @blink k1~', 1.7)],
-  duke: [F('back', '@wave @wave~', 1.7), F('back', '@dive @wave~', 1.8), F('back', '@wave g1!~', 1.8), F('level', 'g1 @dive', 1.8)],
-  king: [F('level', '@blink k1 @wave', 1.7), F('down', '@burst k1~', 1.7), F('level', 'k1 s1 @blink k1~', 1.7), F('back', '@wave @blink s1~', 1.7), F('level', '@blink k1 @blink s1~', 1.8, { on: 2 }), F('down', '@burst @wave~', 1.8, { on: 2 })],
-  emperor: [F('back', '@dive @wheel', 1.9), F('down', '@burst r1~', 1.8), F('level', 'r1 g2~ @wheel', 1.8), F('back', '@wheel k1~', 1.7), F('down', '@burst @dive', 2, { on: 2 }), F('level', 'r1 r2 @dive', 1.9, { on: 2 })],
-  blade: [T('level', 'r1 r2 r3~', 1.8), F('level', '@blink r1 r2~', 1.6), F('back', '@pass @pass~', 1.6), F('back', '@wave @pass', 1.6), F('back', '@wheel r1~', 1.7), F('level', '@blink k1 @wheel', 1.8, { on: 2 }), F('back', '@pass r1 @wave~', 1.7)],
+  smith: [F('high', '@forge h1~ h1', 1.55), F('high', '@forge h1 h2~', 1.55), F('high', '@turn h1~ h1', 1.55), F('high', 'h1 @turn h1~', 1.55)],
+  archbishop: [F('high', '@light2 @blink t1~', 1.35), F('high', '@light3', 1.3), F('level', '@blink t1 t2~ @light2', 1.35), F('high', '@light3 @blink t1 t3~', 1.35)],
+  captain: [F('level', '@rally3', 1.15), F('back', '@press', 1.1), F('level', 'k1 @rally3', 1.15), F('back', '@press2', 1.1)],
+  duke: [F('back', '@sweep @hilt g1~', 1.05), F('high', '@hilt @sweep @hilt', 1.05), F('back', 'g1 @sweep @hilt g1 g2~', 1.05), F('back', '@sweep g1 @hilt @sweep', 1.1)],
+  king: [F('level', '@charge', .9), F('high', '@heave', .9), F('level', '@charge @charge', .95), F('high', 'k1 @heave', .95), F('level', '@twin1', .95, { on: 2 }), F('back', '@twin2', .95, { on: 2 }), F('level', '@twin3', 1, { on: 2 })],
+  emperor: [F('high', '@rain r1 r2~', .85), F('high', '@gap r1 r2~', .85), F('high', '@halves r1 r3~', .85), F('high', '@comb @gap', .85), F('high', '@halves r1 r2 r1~', .85, { on: 2 }), F('high', '@comb @rain r3~', .9, { on: 2 })],
+  blade: [T('level', 'r1 r2 r3~', 1), F('level', '@held1 r3~', .65), F('back', '@held2 r1', .65), F('bait', 'r3 @held1', .6, { bait: 1, far: 300 }), F('back', '@chase', .75, { on: 2 }), F('level', '@long', .8, { on: 2 }), F('back', '@held3', .75)],
 };
-// What they add once half of their last life is gone: the row turns red at its end, or comes at another beat.
+// What they add once half of their last life is gone.
 const RAGE = {
   spear: [F('level', '@vault s1 @vault s1~ s1', 2), F('back', '@dive @vault s1', 2)],
   knight: [F('back', '@pass @pass~ @pass', 2), F('back', '@pass @wheel k1~', 2)],
-  smith: [F('high', '@burst @dive h1~', 2.1), F('high', '@dive h1 @burst', 2.1)],
-  archbishop: [F('level', '@blink t1 @blink t1~ @blink t3', 2.1), F('down', '@burst @blink t1 t2~', 2)],
-  captain: [F('level', '@blink k1 @blink k1~ @pass', 2), F('back', '@pass @blink k1 @pass~', 2)],
-  duke: [F('back', '@wave @wave~ @dive', 2.1), F('back', '@dive g1 @wave~', 2)],
-  king: [F('level', '@blink k1 @blink s1~ @wave', 2), F('down', '@burst @blink k1 @wave~', 2)],
-  emperor: [F('down', '@burst @wheel r1~', 2.1), F('back', '@dive r1 @wheel~', 2.1)],
-  blade: [F('level', '@blink r1 @pass~ @pass', 2), F('back', '@wheel @blink r1 @wave~', 2.1)],
+  smith: [F('high', '@forge2 h1 @turn h1~ @turn', 1.6), F('high', '@turn h1 @turn h1 h2~', 1.6)],
+  archbishop: [F('high', '@light5 @blink t1~', 1.4), F('high', '@light4 @blink t1 @light2', 1.4)],
+  captain: [F('level', '@rally5', 1.2), F('back', '@press2 @rally7', 1.3)],
+  duke: [F('back', '@sweep @hilt @sweep @hilt g1~', 1.15), F('high', '@hilt @sweep g1 @sweep', 1.15)],
+  king: [F('back', '@twin4', 1), F('level', '@twin3 @twin1', 1.1)],
+  emperor: [F('high', '@halves r1 r2 @gap r1~', 1), F('high', '@rain @comb r1 r2 r3~', 1)],
+  blade: [F('level', '@long @chase', .9), F('back', '@held3 @held2', .9)],
 };
 const STRONG_TWICE = ['king', 'emperor', 'blade'], FIRST_ROW = ROWS.blade[0]; // the row that throws the beginner down in the first fight is the first one he meets again in the last
 for (const k in RAGE) ROWS[k] = [...ROWS[k], ...RAGE[k].map(p => ({ ...p, on: STRONG_TWICE.includes(k) ? 3 : 2 }))];
 /** How much more life a strong foe has than TOUGH says. A great cut takes as much from him as before, so he really lasts this much longer. */
 export const BIG = 2;
+/** How much the light around the archbishop bears. */
+export const DOME = 9;
+const plainCut = a => a.name !== 'kill' && !/^w/.test(a.name);
 /** Those who lead others strike in short rows, by their way of fighting. */
 const LEAD = { squire: [T('level', 'q1 q3~', 1.7)], smith: [T('high', 'h1 h1~', 1.7)], monk: [T('level', 't1 t2 t3~', 1.7)], baron: [T('high', 'a1 a1~', 1.7), T('back', 'a1 a2~', 1.9)], count: [T('level', 'r1 r3~', 1.6), T('level', 'r1 r1 r2~', 1.7)], duke: [T('back', 'g1 g2~', 1.8)], blade: [T('level', 'r1 r2~', 1.6), T('high', 'r1 k1~ k2', 1.8)] };
 Object.assign(FIRM, { spear: 1.5, blade: 1.9, smith: 1.7 });
@@ -98,8 +102,8 @@ const WAY = { ...OF, x: 'pupil' }, ROAD = [
 /** Whoever has to be beaten: how many lives. */
 const STRONG = { S: ['spear', 1], K: ['knight', 1], H: ['smith', 1], P: ['archbishop', 1], C: ['captain', 1], D: ['duke', 1], R: ['king', 2], E: ['emperor', 2], B: ['blade', 2] };
 /** How hard they hit and how much life they have, fight by fight. Found with tools/tune.mjs. */
-const EASE = [0.80, 1.45, 1.42, 1.20, 1.50, 1.39, 1.41, 1.43, 1.45, 0.78, 1.48, 1.50, 1.43, 1.20, 0.83, 0.55, 1.08, 1.24, 0.89, 0.85, 0.84, 0.91, 1.12, 0.83, 0.62, 1.07, 1.51, 1.07, 0.92, 0.61, 1.03, 1.57, 1.29, 1.07, 0.76, 1.60, 1.20, 1.71, 1.18, 0.76, 2.03, 2.05, 1.52, 1.92, 1.13];
-const TOUGH = [1.00, 2.12, 0.83, 1.73, 3.24, 1.94, 1.30, 0.80, 1.10, 3.21, 1.74, 1.06, 1.50, 1.54, 5.00, 2.82, 1.67, 1.56, 1.67, 5.00, 2.72, 1.91, 1.69, 1.65, 5.00, 2.05, 1.58, 3.00, 3.00, 5.00, 2.60, 1.76, 2.01, 1.87, 3.24, 3.00, 3.00, 1.51, 2.23, 3.40, 3.00, 3.00, 3.00, 3.00, 2.90];
+const EASE = [0.80, 1.45, 1.42, 1.20, 1.50, 1.39, 1.41, 1.43, 1.45, 0.78, 1.48, 1.50, 1.43, 1.20, 0.62, 0.55, 1.08, 1.24, 0.89, 0.94, 0.84, 0.91, 1.12, 0.83, 1.50, 1.07, 1.51, 1.07, 0.92, 1.35, 1.03, 1.57, 1.29, 1.07, 1.19, 1.60, 1.20, 1.71, 1.18, 1.80, 2.03, 2.05, 1.52, 1.92, 2.10];
+const TOUGH = [1.00, 2.12, 0.83, 1.73, 3.24, 1.94, 1.30, 0.80, 1.10, 3.21, 1.74, 1.06, 1.50, 1.54, 5.00, 2.82, 1.67, 1.56, 1.67, 5.00, 2.72, 1.91, 1.69, 1.65, 5.00, 2.05, 1.58, 3.00, 3.00, 4.98, 2.60, 1.76, 2.01, 1.87, 2.03, 3.00, 3.00, 1.51, 2.23, 3.77, 3.00, 3.00, 3.00, 3.00, 3.74];
 const PLAN = ROAD.map(([zone, s], i) => {
   const st = (i + 1) % 5 === 0 || !i ? STRONG[s] : null, w = { zone, s, ease: EASE[i], tough: TOUGH[i] }; if (st) return { ...w, squads: [[st[0]]], ...(i ? { strong: st[1] } : { pro: 1 }), ...(i === ROAD.length - 1 && { end: 1 }) };
   const front = s[0] === '>', lead = []; let n = 0; const squads = s.replace('>', '').split('+').map(q => { const o = []; for (const c of q) if (c === '*') lead.push(n - 1); else { o.push(WAY[c]); n++; } return o; }); return { ...w, squads, front, lead };
@@ -110,14 +114,11 @@ export const RAW = [[.42, .33], [.42, .33], [.45, .36], [.38, .30], [.73, .63]];
 export const WEAR = [[.4, 1.7], [.3, 1.5], [.18, 1.1], [.18, 1.1], [.4, 1.58]];
 /** What one great cut takes from somebody whose stance is broken, as a part of all his life. */
 export const BITE = .25;
-/** How long before it reaches me the slowing begins (Disciple.show). */
-const LEAD_IN = .27;
 export const HOLD = 5, WINDOW = .28;
 /** The slow moment lasts at least this long, however fast I click; and a guard raised this short before the blow still gets a short one. */
 const SLOWEST = .26, EARLY = .5;
-const LOW = P({ cr: 24, ln: .22, hx: 20, hy: -34, sa: 44, fa: 30, fb: -44, hd: .16 });
-/** How long the last moment lasts after a first press of the block, and after a second, third and fourth one that come too close behind it. A blow taken in, or CALM seconds without a press, make it whole again. */
-export const OPEN = [WINDOW, WINDOW / 2, .06, 0], CALM = .6;
+/** How long the last moment lasts after a first press of the block, and after a second, third and fourth one that come too close behind it. From the third one on the sword does not come up at all (Game.loose). A blow taken in, or CALM seconds without a press, make it whole again; one only blocked gives a press back. */
+export const OPEN = [WINDOW, WINDOW / 2, 0, 0];
 const NONE = { mx: 0, atk: 0, hold: 0, guard: 0, guardEdge: 0, roll: 0, swap: 0, q: 0, r: 0, f: 0 };
 
 export class Disciple extends Game {
@@ -136,53 +137,43 @@ export class Disciple extends Game {
   static from(s) { const g = new Disciple(s.seed); g.phase = 'play'; g.sword.free = false; g.t = s.t; g.wave = s.wave; if (s.part === undefined) g.step = s.step; else g.part = s.part; g.won1 = s.won1; g.kills = s.kills; g.lineage = s.lineage.map(l => ({ ...l })); const W = g.plan[s.wave + 1]; W.ease = W.ease0 * Math.max(W.strong ? .4 : .62, 1 - .07 * (s.lost || 0)); const h = g.host = g.make('hero' + g.step, g.plan[s.wave].x + 440, true); h.dir = 1; g.shade2(0, true); return g; }
 
   set(f, s) { if (f.feat) drop(f); super.set(f, s); }
-  crack(f) { if (f.big) this.marks = []; super.crack(f); }
-  /** The first time something new is about to reach me, time slows until I press what answers it; that is all the teaching there is. coach: the set of what has been shown already (none in the tests: then nothing of this happens). */
-  show(real, inp) {
-    const h = this.host, a = this.shown, stop = () => { this.guide = null; };
-    if (a) { /* it was the right button: nothing may spoil it now */ if ((a.t -= real) > 0 && this.parries === a.p && h.state !== 'hurt') return [real, a.key === 'guard' ? { ...NONE, guard: 1 } : inp.guard ? { ...inp, atk: 0, roll: 0 } : { ...NONE, mx: inp.mx }]; this.shown = null; if (a.k === 'white' && this.parries > a.p && this.soul && !this.coach.has('cut')) { this.guide = { k: 'cut', key: 'atk', f: a.f, t: 0 }; this.say('guide', this.guide); } }
-    let G = this.guide; if (this.scene || !this.fight || this.fin || h.state === 'dead' || this.plan[this.wave].pro) { stop(); return [real, inp]; }
-    if (!G) {
-      if (this.par > 0 || this.stop > 0 || h.inv > .05 || !['idle', 'guard', 'move', 'parry', 'roll'].includes(h.state) || h.state === 'roll' && h.t < .2 || h.state === 'move' && h.name === 'kill') return [real, inp];
-      const c = coming(this).filter(c => c.k !== 'plain' && !this.coach.has(c.k) && c.eta < LEAD_IN).sort((a, b) => a.eta - b.eta)[0]; if (!c) return [real, inp];
-      G = this.guide = { ...c, t: 0, want: 0 }; if (c.key !== 'wait') { this.set(h, 'idle'); h.pose.rot = 0; h.vx = 0; this.slide = null; } this.buf.atk = this.buf.roll = 0; this.say('guide', G);
-    }
-    G.t += real; const hit = G.key === 'guard' ? inp.guardEdge : G.key === 'roll' ? inp.roll : G.key === 'atk' ? inp.atk : inp.guardEdge || inp.roll; if (!hit && (inp.atk || inp.guardEdge || inp.roll)) this.say('wrong', G);
-    if (G.key === 'atk') { if (!hit || G.t < .12) return [real * .03, NONE]; this.coach.add(G.k); stop(); this.say('learned', G); return [real, { ...NONE, atk: 1 }]; }
-    if (G.key === 'wait') { if (G.f.state === 'bait' && G.t < 5) return [real * .6, NONE]; /* until he gives up waiting: then he is open */ this.coach.add(G.k); stop(); this.say('learned', G); return [real, { ...inp, atk: 0 }]; }
-    const c = coming(this).find(c => c.k === G.k && c.f === G.f); if (!c) { stop(); return [real, inp]; } G.eta = c.eta; if (G.key === 'guard' || G.k === 'wheel') h.dir = c.way; if (hit) { G.want = 1; G.mx = inp.mx; }
-    if (!G.want) return [real * clamp((c.eta - .05) * 2, 0, .35), NONE]; if (c.eta > .11) return [real * .7, NONE];
-    this.coach.add(G.k); stop(); this.set(h, 'idle'); h.inv = 0; this.pressT = -9; this.sharpT = 0; this.rolls = Math.max(1, this.rolls); this.rollGap = 0; this.shown = { k: G.k, key: G.key, f: G.f, t: .4, p: this.parries }; this.say('learned', G);
-    return [real, G.key === 'guard' ? { ...NONE, guard: 1, guardEdge: 1 } : { ...NONE, roll: 1, mx: G.k === 'wheel' || G.k === 'red' ? c.way : G.mx || c.way }];
+  crack(f) { if (f.big) { this.fire = null; this.lines = []; this.shots = this.shots.filter(s => !s.orb); f.bare2 = 0; } super.crack(f); }
+  /** What covers a strong foe: the light around the archbishop, the shield of the king while he looks at me and it is not raised. */
+  covered(f, x) { return f.dome > 0 && f.state !== 'broken' || f.shield && f.lives > 1 && !f.bare2 && f.state !== 'broken' && f.state !== 'tired' && f.state !== 'hurt' && Math.sign(x - f.x) === f.dir; }
+  /** A piece of the light breaks off: one for a cut, many for his own light coming back. */
+  glass(f, n, dir) { f.dome -= n; f.balWait = 1.5; f.flinch = .25; this.hold(n > 1 ? .12 : .04); this.say('glass', { x: f.x, f, dir, n, left: Math.max(0, f.dome) }); if (f.dome <= 0) { f.dome = 0; f.bal = 0; this.say('shatter', { x: f.x, f, dir }); this.crack(f); } }
+  stepShots(dt) {
+    for (const s of this.shots) if (s.orb) { if (s.back) { s.v = 1250; const f = s.from; if (f.dome > 0 && this.active(f) && !f.off && Math.abs(f.x - s.x) < 76) { s.t = 9; this.glass(f, 4, s.dir); } } else if (s.t > -.2 && Math.abs(s.x - this.host.x) > 900) s.t = 9; } super.stepShots(dt);
   }
+  raise() { /* done by arm(): a second one in the same moment must not count */ }
+  arm(real, inp) { this.rt = (this.rt || 0) + real; if (!inp.guardEdge) return; const left = (this.sharpT || 0) - this.host.guardT; this.press = this.rt - (this.pressT ?? -9) < CALM ? Math.min((this.press || 0) + 1, 3) : 0; this.sharpT = Math.max(OPEN[this.press], left); /* a second press never takes away what is left of the first */ this.pressT = this.rt; if (this.phase === 'play' && !this.scene) this.say('raise', { n: this.press, f: this.host }); }
   update(real, inp) {
-    if (this.coach && this.phase === 'play') [real, inp] = this.show(real, inp);
-    this.rt = (this.rt || 0) + real; if (inp.guardEdge) { const left = (this.sharpT || 0) - this.host.guardT; this.press = this.rt - (this.pressT ?? -9) < CALM ? Math.min((this.press || 0) + 1, 3) : 0; this.sharpT = Math.max(OPEN[this.press], left); /* a second press never takes away what is left of the first */ this.pressT = this.rt; if (this.phase === 'play' && !this.scene) this.say('raise', { n: this.press, f: this.host }); } /* in seconds of the player: a slowed world gives nobody more presses */
+    this.arm(real, inp);
     if (inp.guardEdge && this.phase === 'play' && !this.scene && !this.prey()) { this.buf.atk = this.late = 0; if (inp.atk) inp = { ...inp, atk: 0 }; } /* whoever blocks means it: a click still waiting, even from the moment a cut makes time stand still, must not swallow the block */
     if (this.par > 0) { /* a blow stopped: time nearly stands still and comes back by itself. A click in the first moment is kept, so that nobody misses the moment by clicking fast; then the blade snaps out of it */
       if (inp.atk) this.late = 1; inp = { ...inp, atk: 0 }; if (this.stop <= 0) { this.par -= real; this.parT += real; const q = clamp(1 - this.par / this.parL, 0, 1); this.slow = .05; this.slowK = .2 + .8 * q * q * q; if (this.late && (this.parT > SLOWEST || this.par <= 0)) { inp.atk = 1; this.par = 0; this.slow = 0; } if (this.par <= 0) this.late = 0; } }
     if (this.scene && this.phase === 'play') { this.heldT = 0; if (this.scene.k === 'duel') { const c = this.scene; c.buf = inp.atk ? .5 : (c.buf || 0) - real; } for (const f of [this.host, ...this.foes]) { f.flash = Math.max(0, f.flash - real); f.flinch = Math.max(0, (f.flinch || 0) - real); } if (this.stop > 0) { this.stop -= real; return 0; } if (this.slow > 0) this.slow -= real; const dt = real * (this.slow > 0 ? this.slowK : 1); this.t += dt; for (const b of this.bodies) if (b.air || b.t < 2.6) this.stepBody(b, dt); this.settleDead(dt); this.stepScene(dt, inp); this.shade2(dt); return dt; }
     if (this.phase === 'win') { this.pt += real; const h = this.host; h.sat = (h.sat || 0) + real; this.t += real; this.blend(h, { ...this.idle(h), cr: 3 + Math.sin(this.t * 2) * 1.5 }, real, 6); for (const b of this.bodies) if (b.air || b.t < 2.6) this.stepBody(b, real); this.settleDead(real); return real; }
-    const dt = super.update(real, { ...inp, swap: 0, q: 0, r: 0, f: 0 }); if (this.phase === 'play' && dt && this.marks.length) { if (this.scene || !this.fight) this.marks = []; else stepMarks(this, dt); } if (this.lineage[0]?.kind === 'slave') this.lineage[0].kind = 'hero0'; if (this.phase === 'play') { if (!this.fin && this.plan[this.wave]?.end) { const f = this.foes.find(f => f.strong && f.lives === 1 && f.state === 'broken' && f.hp <= 1); if (f) this.finale(f); } this.shade2(dt); } return dt;
+    const dt = super.update(real, { ...inp, swap: 0, q: 0, r: 0, f: 0 }); if (this.phase === 'play' && dt) { if (this.scene || !this.fight) { this.fire = null; this.lines = []; this.heat = 0; } else { stepFire(this, dt); stepLines(this, dt); } } if (this.lineage[0]?.kind === 'slave') this.lineage[0].kind = 'hero0'; if (this.phase === 'play') { if (!this.fin && this.plan[this.wave]?.end) { const f = this.foes.find(f => f.strong && f.lives === 1 && f.state === 'broken' && f.hp <= 1); if (f) this.finale(f); } this.shade2(dt); } return dt;
   }
   /** Whoever is falling goes on falling while the soul speaks. */
   settleDead(dt) { for (const f of this.foes) if (f.state === 'dead') this.stepBody(f, dt); }
   spawn(w, squad, late) {
     const n = this.foes.length; if (!late) this.n = 0; super.spawn(w, squad, late);
     if (!w.boss) { const L = this.foes.slice(n), long = f => KIND[f.kind].foe.far || 130, side = late && this.host.x > w.x + 300 ? -1 : 1, near = [...L].sort((a, b) => long(a) - long(b)); for (const f of L) { f.balMax *= w.tough ** .85; if (w.lead.includes(this.n++)) { f.lives = f.all = 1; f.phase = 1; f.pcd = 1.4; f.lead = 1; f.balMax *= 1.25; f.hp = f.max *= 1.25; } if (w.front) { f.x = clamp((late ? this.host.x : w.x) + side * ((late ? 560 : 430) + near.indexOf(f) * 120), w.x - 900, w.x + 900); f.dir = Math.sign(this.host.x - f.x) || 1; } } return; }
-    for (const f of this.foes.slice(n)) { f.lives = f.all = w.pro ? 1 : w.strong; f.pcd = w.pro ? .9 : 1.1; f.strong = 1; if (!w.pro) { f.balMax *= Math.max(1, w.tough / 2.5) ** .8; f.big = BIG; f.hp = f.max *= BIG; } if (w.pro) { f.above = 1; f.x = this.host.x + 430; } }
+    for (const f of this.foes.slice(n)) { f.lives = f.all = w.pro ? 1 : w.strong; f.pcd = w.pro ? .9 : 1.1; f.strong = 1; if (!w.pro) { f.balMax *= Math.max(1, w.tough / 2.5) ** .8; f.big = BIG; f.hp = f.max *= BIG; if (f.kind === 'archbishop') f.dome = DOME; if (f.kind === 'king') { f.shield = 1; f.rung = 0; } } if (w.pro) { f.above = 1; f.x = this.host.x + 430; } }
   }
   /** Somebody on the other side of me is striking or has just struck: nobody can look both ways. */
   crossed(f) { const h = this.host, s = Math.sign(f.x - h.x); return this.foes.some(e => e !== f && this.active(e) && Math.sign(e.x - h.x) !== s && (e.state === 'move' || e.state === 'tell' || this.t - (e.struck ?? -9) < .4)); }
-  stepFoe(f, dt) { if (f.state === 'feat') { f.t += dt; f.balWait -= dt; f.struck = this.t; if (f.balWait < 0) f.bal = Math.max(0, f.bal - 13 * dt); stepFeat(this, f, dt); return; } if (f.big && this.furious(f)) this.enrage(f); if (f.fin) { f.cd = 9; f.angry = 0; } if (f.state === 'move') f.struck = this.t; else if ((f.state === 'idle' || f.state === 'guard') && !f.above && this.foes.length > 1 && this.crossed(f)) { f.cd = Math.max(f.cd, .12); f.angry = 0; } const was = f.state; super.stepFoe(f, dt); if (f.big && !f.fin && f.state === 'idle') this.roam(f, dt, was); }
+  stepFoe(f, dt) { if (f.state === 'feat') { f.t += dt; f.balWait -= dt; f.struck = this.t; if (f.balWait < 0) f.bal = Math.max(0, f.bal - 13 * dt); stepFeat(this, f, dt); return; } if (f.big && this.furious(f)) this.enrage(f); if (f.fin) { f.cd = 9; f.angry = 0; } if (f.state === 'move') f.struck = this.t; else if ((f.state === 'idle' || f.state === 'guard') && !f.above && this.foes.length > 1 && this.crossed(f)) { f.cd = Math.max(f.cd, .12); f.angry = 0; } const was = f.state; super.stepFoe(f, dt); if (f.dome === 0 && f.state !== 'broken' && f.state !== 'rise' && !f.off && (f.domeT = (f.domeT ?? 1.2) - dt) < 0) { f.dome = DOME; f.domeT = 3.2; this.say('dome', { x: f.x, f }); } if (f.big && !f.fin && f.state === 'idle') this.roam(f, dt, was); }
   /** Between his rows a strong one does not simply walk: he is suddenly here, or turns over backwards out of my reach. */
   roam(f, dt, was) { const D = Math.abs(this.host.x - f.x); f.zip = (f.zip ?? 1) - dt; if (was === 'tired' && this.rnd() < .6) { feat(this, f, '@flip'); return; } if (f.zip < 0 && D > 390 && this.fight && !this.scene) { f.zip = 2.4; feat(this, f, '@close'); } }
   /** Half of his last life is gone: he gets up roaring, strikes sooner, rests less and knows more rows. */
   furious(f) { return !f.rage && !f.fin && f.lives === 1 && f.hp < f.max / 2 && (f.state === 'idle' || f.state === 'guard' || f.state === 'tired' || f.state === 'hurt' && f.t > .2); }
   enrage(f) { f.rage = 1; f.phase++; f.bal = 0; f.queue = []; f.chain = 0; f.pat = null; f.was = null; this.set(f, 'rise'); f.pcd = .2; }
   /** The rows of this trial instead of those of the real bosses. */
-  scheme(f, D) { f.trick = null; if (f.fin) { this.set(f, 'tell'); f.pat = f.was = FIRST_ROW; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; } const R = f.lead ? LEAD[KIND[f.kind].fam] : ROWS[f.kind], all = f.above ? [FIRST_ROW] : R.filter(p => p.on <= f.phase && (p !== f.was || R.length < 2) && D < p.far); if (!all.length || this.crossed(f)) return false; f.rip = 0; const p = f.kind === 'blade' && !f.was ? FIRST_ROW : all[Math.floor(this.rnd() * all.length)]; this.set(f, 'tell'); f.pat = f.was = p; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; }
-  start(f, name) { if (!f.host && !f.chain) f.row = 0; if (isFeat(name)) { feat(this, f, name); f.trick = f.feat.k; return; } f.sly = ['blink', 'vault'].includes(f.trick) ? f.trick : null; f.trick = null; super.start(f, name); if (f.host) { f.beat = 0; f.ran = false; if (name !== 'kill') f.move = { ...f.move, reach: f.move.reach * FAR[this.step] }; } }
+  scheme(f, D) { if (f.fin) { this.set(f, 'tell'); f.pat = f.was = FIRST_ROW; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; } const R = f.lead ? LEAD[KIND[f.kind].fam] : ROWS[f.kind], all = f.above ? [FIRST_ROW] : R.filter(p => p.on <= f.phase && (p !== f.was || R.length < 2) && D < p.far); if (!all.length || this.crossed(f)) return false; f.rip = 0; const p = f.kind === 'blade' && !f.was ? FIRST_ROW : all[Math.floor(this.rnd() * all.length)]; this.set(f, 'tell'); f.pat = f.was = p; f.queue = []; f.chain = 0; f.row = 0; this.say('tell', { f }); return true; }
+  start(f, name) { if (!f.host && !f.chain) f.row = 0; if (isFeat(name)) { feat(this, f, name); return; } super.start(f, name); if (f.host) { f.beat = 0; f.ran = false; if (name !== 'kill') f.move = { ...f.move, reach: f.move.reach * FAR[this.step] }; } }
   /** Practice without dying: whoever would fall stands with all his life again. */
   fall(a) { if (!this.safe) { super.fall(a); return; } const h = this.host; this.falls = (this.falls || 0) + 1; h.hp = h.max; h.bal = 0; h.inv = 1; if (h.state === 'broken') this.set(h, 'idle'); this.mend = .4; }
   /** Nobody is spared here. */
@@ -201,7 +192,7 @@ export class Disciple extends Game {
     this.heldT = inp.hold ? inp.atk ? 0 : (this.heldT || 0) + dt : 0;
     if (RUNS[this.part] && h.state === 'move' && !h.ran && h.combo > 0 && KIND[h.kind].combo.includes(h.name) && this.heldT > .22 && h.mt > h.move.hit[1] + .02) { const n = Math.min(RUNS[this.part], h.combo); this.buf.atk = 0; this.face(inp); this.start(h, 'br' + n); h.combo = 0; h.ran = true; if (n === 3) { h.inv = Math.max(h.inv, .3); if (this.ghost) this.ghost.act = { t: 0, cross: 1, x0: h.x, dir: -h.dir }; } this.say('runon', { n, x: h.x, dir: h.dir, f: h }); inp = { ...inp, atk: 0 }; }
     if (this.part >= DIVE && h.state === 'roll' && h.t > .2 && !h.under && this.buf.atk > 0 && !this.soul && !this.prey()) { this.buf.atk = 0; h.pose.rot = 0; h.vx *= .4; this.face(inp); this.start(h, 'rc'); h.combo = 0; h.ran = true; this.say('runon', { n: 0, x: h.x, dir: h.dir, f: h }); inp = { ...inp, atk: 0 }; }
-    super.stepHost(dt, inp); if (h.state === 'guard' && this.press) this.blend(h, LOW, dt, 70); /* pressed again too soon: the sword no longer comes up properly */ const m2 = h.state === 'move' && h.move; if (m2?.again && h.beat < m2.again.length && h.mt > m2.again[h.beat]) { h.beat++; h.hit.clear(); this.say('swing', { f: h }); }
+    super.stepHost(dt, inp); const m2 = h.state === 'move' && h.move; if (m2?.again && h.beat < m2.again.length && h.mt > m2.again[h.beat]) { h.beat++; h.hit.clear(); this.say('swing', { f: h }); }
     for (const e of this.echoes) if ((e.t -= dt) < 0) this.echo(e); this.echoes = this.echoes.filter(e => e.t > 0);
   }
   /** The soul cuts where I have just cut. */
@@ -213,7 +204,7 @@ export class Disciple extends Game {
   moment(s) { const was = this.par > 0 && this.late; this.par = this.parL = s; this.late = was || this.buf.atk > 0 ? 1 : 0; this.parT = 0; this.buf.atk = 0; }
   /** One blow taken in: it slides off, the sword keeps its strength, and I am inside the other's reach. */
   gain(a, under) {
-    this.pressT = -9; this.press = 0; const h = this.host; a.hit.add(h); a.row = (a.row || 0) + 1; this.parries++; this.took++; this.soul = Math.min(this.cap, this.soul + 1); this.soulT = HOLD; h.bal = Math.max(0, h.bal - 22); a.bal += under ? 30 : 24; a.balWait = 2.4; this.hold(.09); this.moment(a.lives && a.queue?.length ? .38 : .62);
+    this.pressT = -9; this.press = 0; const h = this.host; a.hit.add(h); a.row = (a.row || 0) + 1; this.parries++; this.took++; this.soul = Math.min(this.cap, this.soul + 1); this.soulT = HOLD; h.bal = Math.max(0, h.bal - 22); a.bal += under ? 30 : 24; a.balWait = 2.4; this.hold(.09); this.moment(a.feat?.more ? .2 : a.lives && a.queue?.length ? .38 : !a.pose && this.shots.some(s => s.orb) ? .26 : .62);
     if (under) { /* out behind him */ h.under = true; h.inv = Math.max(h.inv, .34); a.vx *= .3; const d = (a.x - h.x) * h.dir, more = d + 165 - 640 * Math.max(0, .4 - h.t) * .5; if (more > 0) this.slide = { v: h.dir * more * 9.6, t: .3 }; } else { this.contact(a); this.set(h, 'parry'); h.pose = mix(h.pose, POSE.parry, .8); h.inv = .26; const d = a.pose ? Math.abs(a.x - h.x) - 92 : 0; if (d > 0) this.slide = { v: h.dir * d * 18, t: .3, k: 18 }; a.vx = 0; a.flinch = .25; }
     this.say('parry', { x: (a.x + h.x) / 2, dir: h.dir }); this.say('soul', { n: this.soul, under, x: h.x }); if (a.fin) { a.bal = 0; if (++this.fin.n > 2) this.duel(a); return; } if (!a.pose) return; /* a cut along the ground: it goes back where it came from */ if (a.bal >= a.balMax) { this.crack(a); return; }
     if (!a.lives) { a.queue = []; a.chain = 0; this.set(a, 'hurt'); a.t = -.5; this.bend(a, 'hurtDown'); a.cd = Math.max(a.cd, .7); }
@@ -228,10 +219,12 @@ export class Disciple extends Game {
   hitFoe(a, f, m) {
     if (f.off) return; const row = f.big && f.pat && a.host && /^w\d/.test(a.name);
     if (f.fin) { a.hit.add(f); a.vx = -a.dir * 220; this.hold(.05); this.say('block', { x: f.x - a.dir * 34, f }); return; }
-    const raw = f.kind === 'blade' ? RAW[f.above ? 4 : this.step] : [.7, .55]; const plain = a.host && a.name !== 'kill' && !/^w/.test(a.name), n0 = this.events.length; if (a.name === 'fl') f.press = 0; if (/^w\d/.test(a.name)) this.say('kihit', { x: f.x, n: +a.name[1], dir: a.dir, ang: IMPACT[a.name].ang }); super.hitFoe(a, f, plain && f.strong ? { ...m, dmg: m.dmg * raw[0], bal: m.bal * raw[1] } : m); if (row && f.pat && this.active(f)) this.rip(f, a.dir, +a.name[1]); if (plain && this.step) this.answer(f, m); if (plain && LAG[this.part] && this.active(f) && !this.events.slice(n0).some(e => e.type === 'block')) { this.echoes.push({ t: LAG[this.part], f, m, dir: a.dir, ang: IMPACT[a.name].ang }); if (a.name === 'br3') this.echoes.push({ t: .2, f, m, dir: -a.dir, ang: .3 }); }
+    if (f.big && a.host && a.name !== 'kill' && !f.host && this.covered(f, a.x)) { const wv = /^w(\d)/.exec(a.name); a.hit.add(f); this.contact(a); a.vx = -a.dir * (wv ? 120 : 260); if (f.dome > 0) { this.glass(f, wv ? 3 * +wv[1] : 1, a.dir); return; } f.flinch = .12; f.bal += wv ? 18 * +wv[1] : 4; f.balWait = 1.4; this.hold(.07); this.say('block', { x: f.x + f.dir * 40, f, shield: 1, dir: a.dir }); this.say('clang', { x: f.x + f.dir * 52, f, dir: a.dir }); if (f.bal >= f.balMax) { this.crack(f); return; } if (++f.rung > 2 && ['idle', 'guard'].includes(f.state)) { f.rung = 0; f.queue = []; f.chain = 0; f.dir = Math.sign(this.host.x - f.x) || 1; this.start(f, 'k1'); } return; }
+    if (f.big && f.kind === 'blade' && !f.above && a.host && plainCut(a)) { f.greed = this.t - (f.greedT ?? -9) < 1.1 ? (f.greed || 0) + 1 : 1; f.greedT = this.t; if (f.greed > 3 && ['idle', 'guard', 'tired'].includes(f.state)) { f.greed = 0; a.hit.add(f); this.contact(a); this.hold(.06); this.say('block', { x: f.x + f.dir * 40, f }); f.queue = ['r1']; f.chain = 1; feat(this, f, '@glide'); return; } }
+    const raw = f.kind === 'blade' ? RAW[f.above ? 4 : this.step] : [.7, .55]; const plain = a.host && a.name !== 'kill' && !/^w/.test(a.name), n0 = this.events.length; if (a.name === 'fl') f.press = 0; if (/^w\d/.test(a.name)) this.say('kihit', { x: f.x, n: +a.name[1], dir: a.dir, ang: IMPACT[a.name].ang }); const lift = f.state === 'feat' && f.feat.k === 'heave' && !f.feat.done && a.host; super.hitFoe(a, f, plain && f.strong ? { ...m, dmg: m.dmg * raw[0], bal: m.bal * raw[1] } : m); if (lift && f.state === 'feat') { /* cut under the raised shield: it comes down on nobody */ f.queue = []; f.bare2 = 0; f.bal += 40; this.say('foiled', { f, dir: a.dir }); if (f.bal >= f.balMax) this.crack(f); else { const p = f.pat; this.set(f, 'idle'); this.tire(f, 1.1); f.pat = p; f.vx = a.dir * 420; } } if (row && f.pat && this.active(f)) this.rip(f, a.dir, +a.name[1]); if (plain && this.step) this.answer(f, m); if (plain && LAG[this.part] && this.active(f) && !this.events.slice(n0).some(e => e.type === 'block')) { this.echoes.push({ t: LAG[this.part], f, m, dir: a.dir, ang: IMPACT[a.name].ang }); if (a.name === 'br3') this.echoes.push({ t: .2, f, m, dir: -a.dir, ang: .3 }); }
   }
   /** A blue cut in the middle of his row: he reels and goes on. The second one in the same row (or one with the strength of two) ends it, and he slides away on his back foot. */
-  rip(f, dir, n) { f.rip = (f.rip || 0) + n; f.flinch = .3; if (f.rip < 2) return; f.rip = 0; const r = f.pat.rest; this.marks = []; this.set(f, 'idle'); f.phase ||= 1; this.tire(f, r + .3); f.vx = dir * 1150; this.hold(.12); this.slow = .3; this.slowK = .35; this.say('skid', { f, dir }); }
+  rip(f, dir, n) { f.rip = (f.rip || 0) + n; f.flinch = .3; if (f.rip < 2) return; f.rip = 0; const r = f.pat.rest; this.set(f, 'idle'); f.phase ||= 1; this.tire(f, r + .3); f.vx = dir * 1150; this.hold(.12); this.slow = .3; this.slowK = .35; this.say('skid', { f, dir }); }
   /** Nobody lets himself be cut to pieces: after two cuts he jumps back, or strikes in between. Only a heavy cut stops that blow. */
   answer(f, m) {
     if (f.lives || !this.active(f) || f.state !== 'hurt') return; f.cuts = this.t - (f.cutT ?? -9) < 1.2 ? f.cuts + 1 : 1; f.cutT = this.t; if (m.heavy || f.cuts < 2 || this.t < (f.wise || 0) || this.crossed(f)) return;
@@ -239,12 +232,12 @@ export class Disciple extends Game {
   }
   hitHost(a, h, m) {
     if (h.inv > 0 || h.state === 'dead') { const new1 = !a.hit.has(h) && h.state === 'roll'; super.hitHost(a, h, m); if (new1 && a.hit.has(h) && !a.above && (a.big || a.mark || a.name === 'reap' && this.plan[this.wave].strong) && !a.fin && !a.one) this.slip(a); return; }
-    const facing = Math.sign(a.x - h.x) === h.dir, up = h.state === 'guard' || h.state === 'parry' || h.guardT < .16 && h.state === 'idle', pro = this.plan[this.wave].pro;
+    const facing = Math.sign(a.x - h.x) === h.dir, slack = this.loose() && !a.fin, up = !slack && (h.state === 'guard' || h.state === 'parry' || h.guardT < .16 && h.state === 'idle'), pro = this.plan[this.wave].pro;
     // As long as I cannot take a whole row by myself, my sword stops the rest of it without me.
-    if (a.kind !== 'blade' && this.step < 2 && a.lives && (a.row || 0) > this.step && !m.heavy) { a.hit.add(h); a.row++; a.bal += 20; a.balWait = 2; a.vx = -a.dir * 160; a.flinch = .2; h.inv = .15; this.hold(.09); if (this.soul) this.soulT = HOLD; if (h.state === 'idle' || h.state === 'guard' || h.state === 'parry') { h.dir = Math.sign(a.x - h.x) || 1; this.set(h, 'parry'); h.pose = mix(h.pose, POSE.parry, .8); } this.moment(.3); this.say('block', { x: (a.x + h.x) / 2, f: h }); if (a.bal >= a.balMax) this.crack(a); return; }
+    if (!slack && a.kind !== 'blade' && this.step < 2 && a.lives && (a.row || 0) > this.step && !m.heavy) { a.hit.add(h); a.row++; a.bal += 20; a.balWait = 2; a.vx = -a.dir * 160; a.flinch = .2; h.inv = .15; this.hold(.09); if (this.soul) this.soulT = HOLD; if (h.state === 'idle' || h.state === 'guard' || h.state === 'parry') { h.dir = Math.sign(a.x - h.x) || 1; this.set(h, 'parry'); h.pose = mix(h.pose, POSE.parry, .8); } this.moment(.3); this.say('block', { x: (a.x + h.x) / 2, f: h }); if (a.bal >= a.balMax) this.crack(a); return; }
     if (up && facing && !m.heavy) {
       const open = this.sharpT ?? WINDOW, sharp = h.guardT < open; if (!pro && (h.guardT < open + (a.fin && open ? .04 * this.fin.tries : 0) || a.fin && this.fin.tries > 2)) { this.gain(a); return; }
-      const K = KIND[a.kind], dmg = m.dmg * K.foe.dmg * (a.ease || 1) * (m.skill ? .62 : 1); a.hit.add(h); a.row = (a.row || 0) + 1; h.balWait = 1.2; const wear = a.kind === 'blade' ? WEAR[pro ? 4 : this.step] : [.18, 1.1]; h.hp -= dmg * wear[0]; h.bal += m.bal * wear[1]; h.vx = a.dir * 180; h.x += a.dir * 10; this.contact(a); if (a.fin) { h.hp = Math.max(h.hp, h.max * .15); h.bal = Math.min(h.bal, h.balMax - 1); } this.hold(.07); h.flinch = .12; if (sharp) this.moment(.62); else if (h.guardT < EARLY && !this.press) this.moment(.3); this.say(sharp ? 'parry' : 'block', { x: h.x + h.dir * 40, f: h, dir: h.dir });
+      const K = KIND[a.kind], dmg = m.dmg * K.foe.dmg * (a.ease || 1) * (m.skill ? .62 : 1); this.press = Math.max(0, (this.press || 0) - 1); a.hit.add(h); a.row = (a.row || 0) + 1; h.balWait = 1.2; const wear = a.kind === 'blade' ? WEAR[pro ? 4 : this.step] : [.18, 1.1]; h.hp -= dmg * wear[0]; h.bal += m.bal * wear[1]; h.vx = a.dir * 180; h.x += a.dir * 10; this.contact(a); if (a.fin) { h.hp = Math.max(h.hp, h.max * .15); h.bal = Math.min(h.bal, h.balMax - 1); } this.hold(.07); h.flinch = .12; if (sharp) this.moment(.62); else if (h.guardT < EARLY && !this.press) this.moment(.3); this.say(sharp ? 'parry' : 'block', { x: h.x + h.dir * 40, f: h, dir: h.dir });
       if (h.bal >= h.balMax) { h.bal = h.balMax; this.set(h, 'broken'); if (!pro) this.say('hostbroken', { x: h.x }); } if (pro) { if (h.state === 'broken') this.proHit(h); else if (h.hp < h.max * .12) this.beaten(); return; } if (h.hp <= 0) this.fall(a); return;
     }
     this.soul = 0; if (a.fin) { const was = h.hp; h.hp = 1e4; super.hitHost(a, h, m); h.hp = Math.max(h.max * .15, was - 1e4 + h.hp); return; } if (pro) { const was = h.hp; h.hp = 1e4; super.hitHost(a, h, m); h.hp = was; this.proHit(h); return; } super.hitHost(a, h, m);
@@ -300,4 +293,4 @@ export class Disciple extends Game {
   grow(last) { const h = this.host; if (!last) { const was = h.kind; this.part++; h.kind = 'hero' + this.step; if (h.kind !== was) { const K = KIND[h.kind]; h.max = K.hp; h.balMax = K.bal; } } this.lineage.at(-1).t = this.t; this.lineage.at(-1).end = 'grown'; this.lineage.push({ kind: h.kind, part: last ? PARTS + 1 : this.part, kills: 0, t: 0 }); h.hp = h.max; h.bal = 0; h.combo = 0; this.mend = 0; this.soul = 0; this.hold(.12); this.say('accept', { part: this.part, last, f: h }); }
 }
 /** A player for tests, on top of the one of the real game: it only has to press a button in the scenes. */
-export function pupil(bot, g, st, dt, skill, greedy = true, runs = .5) { if (g.scene) return { ...NONE, atk: (st.c = (st.c || 0) + dt) > .5 && !(st.c = 0) ? 1 : 0 }; const W = threat(g); if (W) { const i = { ...NONE }; if (W.walk) { if (st.mk !== W.key) { st.mk = W.key; st.mok = g.rnd() < skill; } if (st.mok && W.eta < .55) { i.mx = W.walk; if (W.eta < .12 && g.rolls) i.roll = 1; return i; } } else { if (st.fk !== W.key) { st.fk = W.key; st.fok = g.rnd() < skill; st.fg = .26 + g.rnd() * .16; st.fu = 0; } st.fg -= dt; if (st.fok && st.fg <= 0 && !st.fu) { st.fu = 1; if (W.red) { i.roll = 1; i.mx = W.way; } else { i.guard = i.guardEdge = 1; g.host.dir = W.way; } return i; } if (st.fok && (st.fu || W.eta < .3)) return i; } } const i = bot(g, st, dt, skill, false); if (greedy && g.soul && g.soul < g.cap && g.soulT > 1.2 && g.foes.some(f => f.pat && f.state !== 'tired')) i.atk = 0; if (i.atk && g.part > 2) st.run = g.rnd() < runs ? .5 : 0; if ((st.run = (st.run || 0) - dt) > 0) { i.hold = 1; if (g.host.state === 'move' && !g.host.ran && !i.guard && !i.roll) i.atk = i.atk && st.run > .49 ? 1 : 0; } return i; }
+export function pupil(bot, g, st, dt, skill, greedy = true, runs = .5) { if (g.scene) return { ...NONE, atk: (st.c = (st.c || 0) + dt) > .5 && !(st.c = 0) ? 1 : 0 }; let W = refuge(g); if (W?.fire && g.foes.some(f => f.state === 'move' && f.warned && f.mt < f.move.hit[0] && Math.abs(f.x - g.host.x) < 270)) W = { hold: 1 }; W ||= threat(g); if (W && !W.hold) { const i = { ...NONE }; if (W.walk) { if (st.mk !== W.key || W.fire && (st.mt = (st.mt || 0) - dt) < 0) { st.mk = W.key; st.mok = g.rnd() < skill; st.mt = .4; } if (st.mok && W.eta < 1.1) { i.mx = W.walk; if (!W.calm && g.rolls && W.eta < .5 && (W.far || 0) > W.eta * 260) i.roll = 1; return i; } } else { if (st.fk !== W.key) { st.fk = W.key; st.fok = g.rnd() < skill; st.fg = .26 + g.rnd() * .16; st.fs = W.beat ? g.rnd() * .1 : 0; st.fu = 0; } st.fg -= dt; if (W.beat && st.fg <= 0 && !st.fu && W.eta > .1 + st.fs) return i; if (st.fok && st.fg <= 0 && !st.fu) { st.fu = 1; if (W.red) { i.roll = 1; i.mx = W.way; } else { i.guard = i.guardEdge = 1; g.host.dir = W.way; } return i; } if (st.fok && (st.fu || W.eta < .3)) return i; } } const i = bot(g, st, dt, skill, false); const S = i.atk && g.foes.find(f => f.big && g.active(f) && Math.abs(f.x - g.host.x) < 300); if (S && (S.state === 'bait' && g.rnd() < skill || S.shield && g.covered(S, g.host.x) && g.rnd() < skill)) i.atk = 0; if (greedy && g.soul && g.soul < g.cap && g.soulT > 1.2 && g.foes.some(f => f.pat && f.state !== 'tired')) i.atk = 0; if (i.atk && g.part > 2) st.run = g.rnd() < runs ? .5 : 0; if ((st.run = (st.run || 0) - dt) > 0) { i.hold = 1; if (g.host.state === 'move' && !g.host.ran && !i.guard && !i.roll) i.atk = i.atk && st.run > .49 ? 1 : 0; } return i; }
