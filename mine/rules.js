@@ -55,7 +55,7 @@ export class Mine extends Disciple {
     if (A.p === 'hush' && A.push) { if (!(inp.mx > 0)) this.let = true; inp = { ...inp, mx: Math.min(0, inp.mx), atk: 0, roll: 0 }; }
     if (A.p === 'stand' && !this.let) { if (inp.atk || !(inp.mx > 0) || A.t > .55) this.let = true; else inp = { ...inp, mx: Math.min(0, inp.mx) }; } /* a key still held from before counts only after a moment, when it has been seen that he raises his sword */
     if (!this.fight && inp.mx > 0 && this.host.x > (this.right ?? 9999) - 2) inp = { ...inp, mx: 0 }; /* nobody runs on the spot against a shut gate */
-    const dt = super.update(real, inp); if (!dt || this.phase !== 'play') return dt; const h = this.host; for (const f of this.foes) { if (f.state !== 'move' || !f.move?.heavy || !f.warned) f.redT = undefined; else f.redT ??= this.t; } if (h.state === 'roll' && !h.rolling) h.rolledT = this.t; h.rolling = h.state === 'roll';
+    inp = this.patient(inp); const dt = super.update(real, inp); if (!dt || this.phase !== 'play') return dt; const h = this.host; for (const f of this.foes) { if (f.state !== 'move' || !f.move?.heavy || !f.warned) f.redT = undefined; else f.redT ??= this.t; } if (h.state === 'roll' && !h.rolling) h.rolledT = this.t; h.rolling = h.state === 'roll';
     if (this.branch) this.branch += dt; if (this.fell) this.fell += dt; if (this.gap) this.gap = Math.min(1, this.gap + dt / 2.5); const a = this.act; a.t += dt; this.torch = Math.min(1, this.torch + dt * .11); /* they come over the mountain; cut off, they climb round the rocks */ if (this.gap > .3) { const most = a.p === 'hush' ? .34 : a.p === 'stand' ? .55 : a.p === 'duel' ? .9 : 1; this.cross = Math.min(Math.max(most, this.cross), this.cross + dt * (a.p === 'duel' ? .025 : .3)); }
     if (q && SHOT[a.p]) { const m = h.state === 'move' && h.move, [, last, lands] = SHOT[a.p]; a.at ??= lands; if (m && !a.cut) { a.at = a.t + Math.max(0, m.hit[1] - .02 - h.mt); if (h.mt >= m.hit[1] - .02) { a.cut = 1; this.hold(.03); this.say('snick', { x: h.x + 62, y: -132 }); } } if (!a.go && a.t > lands) this.once('miss', () => this.say('miss')); }
     if (a.p === 'rain' && a.t > 1.5 && h.state === 'idle') { this.go('bolt'); this.say('bolt'); }
@@ -91,6 +91,11 @@ export class Mine extends Disciple {
   /** I stand in his way, and the fight begins. */
   bar() { const h = this.host, f = this.master; this.go('duel'); this.charge = 0; f.off = false; this.set(f, 'idle'); f.pcd = .9; f.cd = .9; f.max = KIND.blade.foe.hp * TOUGH; f.hp = f.max; f.balMax = KIND.blade.foe.bal * 2.6; this.fight = true; this.proN = this.reels = 0; h.bal = 0; h.hp = h.max; this.say('duel', { f }); }
 
+  /** A cut clicked while my guard is up against a blow that is already falling waits for the clash; it does not take my own guard down. */
+  patient(inp) {
+    const f = this.foes[0], on = this.fight && !this.scene && this.sharpT > 0 && this.rt - this.pressT < .6 && f?.state === 'move' && f.warned && !f.move.heavy && f.mt < f.move.hit[1] && !f.hit.has(this.host); if (!this.fight) this.wish = 0;
+    if (on) { if (inp.atk) { this.wish = 1; inp = { ...inp, atk: 0 }; } } else if (this.wish) { this.wish = 0; inp = { ...inp, atk: 1 }; } return inp;
+  }
   /** His rows are his own. */
   scheme(f, D) { const was = f.was, r = super.scheme(f, D); if (r && f === this.master) { const all = ROWS.filter(q => q !== was); f.pat = f.was = ROWS.includes(was) ? all[Math.floor(this.rnd() * all.length)] : ROWS[0]; } return r; }
   hitFoe(a, f, m) { if (f === this.watch) { /* what is left of my sword does little; the blue blade does it */ super.hitFoe(a, f, /^w/.test(a.name) ? { ...m, dmg: m.dmg * 1.25 } : a.name === 'kill' ? m : { ...m, dmg: m.dmg * .18, bal: m.bal * .25 }); return; } if (f.off) { if (f.armed && !a.hit.has(f)) { a.hit.add(f); this.contact(a); this.hold(.05); a.vx = -a.dir * 240; this.say('block', { x: f.x + f.dir * 44, f }); if (this.act.p === 'stand') this.bar(); } return; } super.hitFoe(a, f, m); }
