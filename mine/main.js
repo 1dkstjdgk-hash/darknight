@@ -49,7 +49,7 @@ const chips = (x, y, n, sp) => { for (let i = 0; i < n; i++) add({ kind: 'chip',
 const say = (f, text, d) => { talking = { f, left: d, x: null }; $('#talk i').textContent = f === game.host ? '나루' : '흰재'; $('#talk span').textContent = text; }, tell = (html, d) => { hint = { html, left: d }; $('#hint').innerHTML = html; };
 const E = {
   play: () => tell('<b>A</b><b>D</b>걷기', 3.5), act: () => { }, step: e => splash(e.x, 2, 70), roll: e => { splash(e.x, 9, 190); },
-  barred: () => tell('<b>왼쪽 클릭</b>베기', 9),
+  barred: () => tell('<b>왼쪽 클릭</b>베기', 1e9),
   stuck: e => { hint = null; hurt(6); strike(800, 0); chips(e.x + 2, -126, 16, 320); take('land', .8, { rate: .7, rev: .1 }); take('block', .35, { rate: .5, low: 900 }); setTimeout(() => { s.bolt = 1; take('thunder', .42, { at: .5, rev: 0 }); }, 620); },
   line: e => say(e.f, LINES[e.n], e.d), freed: e => { chips(e.x + 2, -128, 9, 240); strike(-420, 0); take('land', .5, { rate: 1.1 }); },
   cut: e => { white = 1.12; talking = hint = null; hurt(5); strike(-1700, 900); punch = .09; hushed(.02, 3.4); take('swingH', .7, { rate: 1.25, rev: .9 }); take('parry', .8, { rate: .58, rev: .9 }); chips(TREE + 50, -132, 16, 380); },
