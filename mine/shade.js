@@ -39,6 +39,8 @@ const WHO = {
   guard: { coat: 24, helm: 1, cloak: 1, band: 1, plume: 1 },
   // my friend: no helmet, short hair, and a long yellow cloth round the neck that is to be known again far away and in the dark
   sol: { coat: 22, band: 1, crop: 1, yellow: 1 }, hurt: { coat: 15, band: 1, hair: 1, slim: 1, rag: 1, wide: 1.6 },
+  // one of ours who does not get up again
+  fallen: { coat: 24, helm: 1, band: 1 },
   // the other side: a helmet that goes down to the nape, and a red cloth on the shoulder that ends in two points, like the feathers of their arrows
   north: { coat: 27, nape: 1, bulk: 1, fork: 1, hip: 1, tint: [33, 22, 25] },
 };

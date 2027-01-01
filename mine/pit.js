@@ -154,6 +154,12 @@ function drawMountain(c, g, w, s) {
 }
 
 /** Everything at the height of the people, behind them. Drawn in the world: x as in the rules, 0 is the ground. */
+/** Two stones with a cleft between them, in front of the man who hides his sword there. */
+export function drawCleft(c, sil) {
+  const X = LIFT + 352, stone = (pts, top) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(X + x, y) : c.moveTo(X + x, y)); c.closePath(); const g = c.createLinearGradient(0, -96, 0, 8); g.addColorStop(0, '#27364a'); g.addColorStop(.5, '#141e2e'); g.addColorStop(1, '#0a111c'); c.fillStyle = sil ? '#0a0f19' : g; c.fill(); if (sil) return; c.strokeStyle = 'rgba(158,186,214,.5)'; c.lineWidth = 1.6; c.lineJoin = 'round'; c.beginPath(); top.forEach(([x, y], i) => i ? c.lineTo(X + x, y) : c.moveTo(X + x, y)); c.stroke(); };
+  const up = [[-6, -52], [6, -74], [34, -92], [72, -88], [104, -64], [122, -30]], low = [[-16, -6], [-12, -26], [2, -38], [40, -42], [84, -34]];
+  stone([...up, [134, 8], [20, 8], [10, -40]], up); if (!sil) { c.fillStyle = '#04070d'; c.beginPath(); for (const [x, y] of [[-6, -52], [30, -50], [78, -40], [40, -42], [2, -38]]) c.lineTo(X + x, y); c.fill(); } stone([...low, [104, 8], [-22, 8]], low);
+}
 export function drawNear(c, g, w, s) {
   const sil = s.sil, D = '#0b111b', im = k => sil ? flat(w[k], D) : w[k];
   if (sil) { c.fillStyle = '#c6d2dd'; c.fillRect(-2400, 0, 5600, 400); } else { c.drawImage(w.ground, -1250, -4, 3200, 240); c.drawImage(w.ground, 1949, -4, 3200, 240); c.drawImage(w.ground, -4449, -4, 3200, 240); }
