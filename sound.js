@@ -89,3 +89,5 @@ export function tick(fight, boss, place, phase) {
   if (a[0] !== air) { air = a[0]; fade('air', a[0], a[1], back, 3); }
   const near = fight || over, t = ac.currentTime; room.frequency.setTargetAtTime(near ? 18000 : 750, t, near ? .12 : .7); calm.gain.setTargetAtTime(near ? 1 : .55, t, near ? .1 : .8);
 }
+/** For pages that bring recordings of their own (mine/): the context, where effects, echo and background go in, and the tools of this file. Nothing here uses it. */
+export const desk = () => ac && { ac, out, wet, back, bus, hit, duck, fade };

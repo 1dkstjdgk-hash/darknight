@@ -29,3 +29,5 @@ Effects (sfx.flac holds all of them in one file)
   100 CC0 SFX                                  rubberduck                https://opengameart.org/content/100-cc0-sfx
   100 CC0 SFX #2                               rubberduck                https://opengameart.org/content/100-cc0-sfx-2
   Cinematic Percussion Loop (war drum)         Marwan Antonios           https://opengameart.org/content/cinematic-percussion-loop
+
+The first minute of the empty mountain (mine/snd/mine.flac: the bell, the stamp, the rope, the lamps going out, the falling ash) is put together from pieces of the packs above.
