@@ -2,6 +2,7 @@
 import { KIND, MOVES, POSE, P, clamp, lerp, runPose } from '../sim.js';
 import { Disciple, pupil } from '../disciple.js';
 import { LIFT, WEST, STAKE, CAVE } from './pit.js';
+import { ROWS } from './ash.js'; // his cuts: wide ones, as befits a man who splits a mountain
 const HOME = STAKE - 70, FROM = -52, HIS = LIFT - 125; // where I cut the rope, how far before it I stand at first, and where he stops
 /** Down below: where the guard, I, and the northerner are when the spear comes. */
 export const AT = { guard: 93, me: 318, north: 512 };
@@ -91,6 +92,8 @@ export class Mine extends Disciple {
   /** I stand in his way, and the fight begins. */
   bar() { const h = this.host, f = this.master; this.go('duel'); this.charge = 0; f.off = false; this.set(f, 'idle'); f.pcd = .9; f.cd = .9; f.max = KIND.blade.foe.hp * TOUGH; f.hp = f.max; f.balMax = KIND.blade.foe.bal * 2.6; this.fight = true; this.proN = this.reels = 0; h.bal = 0; h.hp = h.max; this.say('duel', { f }); }
 
+  /** His rows are his own. */
+  scheme(f, D) { const was = f.was, r = super.scheme(f, D); if (r && f === this.master) { const all = ROWS.filter(q => q !== was); f.pat = f.was = ROWS.includes(was) ? all[Math.floor(this.rnd() * all.length)] : ROWS[0]; } return r; }
   hitFoe(a, f, m) { if (f.off) { if (f.armed && !a.hit.has(f)) { a.hit.add(f); this.contact(a); this.hold(.05); a.vx = -a.dir * 240; this.say('block', { x: f.x + f.dir * 44, f }); if (this.act.p === 'stand') this.bar(); } return; } super.hitFoe(a, f, m); }
   /** He can be stopped, even by a beginner: a blow met in the last moment throws his sword back, and he needs a moment to stand again. */
   hitHost(a, h, m) { const n0 = this.events.length; super.hitHost(a, h, m); if (!this.fight || this.scene || !this.events.slice(n0).some(e => e.type === 'parry')) return; this.set(a, 'idle'); a.pat = null; const n = this.reels = (this.reels || 0) + 1; this.tire(a, Math.max(.1, .56 - .09 * n)); a.pcd = Math.max(.1, .5 - .08 * n); /* every time a little less: he learns me faster than I learn him */ a.vx = -a.dir * 620; a.flinch = .2; this.bend(a, 'hurtUp', .9); this.say('reel', { f: a, x: (a.x + h.x) / 2, dir: h.dir }); }
