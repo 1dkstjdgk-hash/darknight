@@ -22,10 +22,11 @@ Object.assign(MOVES, {
     [.33, P({ cr: 26, ln: .52, hx: 62, hy: -12, sa: -16, th: 1, fa: 78, fb: -54, hd: .08 }), 1.8],
     [.48, P({ cr: 26, ln: .48, hx: 36, hy: -34, sa: -62, th: 1, fa: 76, fb: -54, hd: .1 }), .5],
   ]),
-  // z4: heavy two-handed overhead cleave to the earth; must be rolled (sa 158 -> -62)
+  // z4: he crouches with the sword far behind him, then splits the ground; must be rolled. The crouch, not the colour, tells it from z1
   z4: M(.88, [.42, .52], 250, 25, 24, 340, .68, [
-    [.40, P({ cr: 4, ln: -.26, hx: -12, hy: 64, sa: 158, th: 1, fa: 16, fb: -50, hd: -.24 }), .5],
-    [.51, P({ cr: 36, ln: .58, hx: 52, hy: -56, sa: -48, th: 1, fa: 80, fb: -52, hd: .16 }), 1.9],
+    [.10, P({ cr: 38, ln: .40, hx: -22, hy: 34, sa: 196, th: 1, fa: 34, fb: -56, hd: .1 }), .7],
+    [.40, P({ cr: 43, ln: .46, hx: -28, hy: 30, sa: 206, th: 1, fa: 38, fb: -60, hd: .06 }), .8],
+    [.51, P({ cr: 34, ln: .58, hx: 52, hy: -56, sa: -48, th: 1, fa: 80, fb: -52, hd: .16 }), 1.9],
     [.70, P({ cr: 38, ln: .60, hx: 46, hy: -64, sa: -62, th: 1, fa: 80, fb: -52, hd: .18 }), .4],
   ], { heavy: 1 }),
 });
