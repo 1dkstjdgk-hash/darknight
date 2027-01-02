@@ -71,7 +71,7 @@ function around(h, x0, was) {
   line();
 }
 /** What the hands want, told to the rules before they count: which way I am going decides which cut comes. */
-function hands() { const [kx, kz] = keysIn(), i = F.in; i.run = !W.locked && Math.hypot(W.vx, W.vy) > 2.2; i.way = i.run ? '' : abs(kx) > abs(kz) * .8 && kx ? (kx > 0 ? 'r' : 'l') : kz > 0 ? 'f' : kz < 0 ? 'b' : ''; }
+function hands() { const [kx, kz] = keysIn(), i = F.in; { const g = W.T ? abs(W.T.x - F.me.x) : 9; i.run = W.locked ? kz > 0 && abs(F.me.v || 0) > 1.8 && g > 2.3 && g < 4.6 : Math.hypot(W.vx, W.vy) > 2.0; } i.way = i.run ? '' : abs(kx) > abs(kz) * .8 && kx ? (kx > 0 ? 'r' : 'l') : kz > 0 ? 'f' : kz < 0 ? 'b' : ''; }
 /** A man in a real place, not on a line: he turns only so fast, and once his blow has begun it goes where he sent it. */
 function turning(h) {
   const m = F.me; for (const f of F.foes) { if (f.dead) { continue; } const T = f === W.T; f.off ||= 0; if (!T) { f.off *= exp(-h * 4); f.orb = 0; continue; }
