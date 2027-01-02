@@ -1,0 +1,44 @@
+// How a man and a sword move together, made by hand for this game.   A cut is a plane and an angle in it: the plane says from where it comes, the angle runs from far behind him, through his man, to far behind the other side.
+// The trunk turns first, the hands follow far out in front of it, and the blade ends where the next cut, guard or step begins. Nothing goes back to a pose in between.
+// Body space: he looks along -y, +x is his left, z is up. Degrees and metres.
+import * as T from './three.js'; import { B, smooth, lerp, clamp, sample } from './anim.js'; const V = T.Vector3, Q = T.Quaternion, { sin, cos, PI, min, max, sign } = Math, D = PI / 180;
+/** Blade along z, edge along y. */
+export function held(z, e) { const a = new V(...z).normalize(), b = new V(...e); b.addScaledVector(a, -b.dot(a)).normalize(); return new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(new V().crossVectors(b, a), b, a)); }
+/** tau: where the cut comes from (0 from above, 90 from his right, -90 from his left, 130 from low right)   th: +90 there, 0 straight ahead, -90 on the other side */
+export function onPlane(tau, th) { const n = [-sin(tau * D), 0, cos(tau * D)], c = cos(th * D), s = sin(th * D); return held([s * n[0], -c, s * n[2]], [-c * n[0], -s, -c * n[2]]); }
+// when | yaw lean roll of the trunk | the right hand seen from the hips, turned with the trunk | angle of the blade | the hips
+const HIGH = [[-64, -12, 7, -.30, -.04, .70, 150, -.03, .12, -.04], [0, 16, -6, .02, -.56, .50, 30, .02, -.12, -.12], [30, 24, -8, .02, -.50, .20, -36, .00, -.18, -.16], [56, 26, -8, .10, -.34, .00, -98, .00, -.17, -.17]];
+const FLAT = [[-82, 2, -5, -.20, -.12, .36, 158, -.05, .08, -.10], [-12, 10, -3, -.05, -.52, .36, 36, .00, -.10, -.13], [30, 14, 2, .03, -.52, .34, -40, .03, -.16, -.15], [74, 12, 6, .10, -.38, .36, -128, .05, -.14, -.13]];
+const LOW = [[-66, 20, -8, -.24, -.10, -.08, 142, -.04, .06, -.22], [-14, 16, -4, -.06, -.48, .12, 34, .00, -.10, -.16], [26, 2, 4, .06, -.56, .46, -44, .04, -.15, -.06], [56, -12, 9, .26, -.28, .78, -118, .06, -.08, .00]];
+const STRAIGHT = [[-10, -20, 0, -.05, -.02, .80, 168, .00, .12, -.02], [-2, 18, 0, -.03, -.50, .50, 36, .00, -.12, -.12], [4, 34, 0, .00, -.52, .10, -34, .00, -.24, -.24], [10, 36, 0, .03, -.42, -.04, -64, .00, -.24, -.25]];
+const other = L => L.map(([a, b, c, x, y, z, th, px, py, pz]) => [-a, b, -c, -x - .05, y, z, th, -px, py, pz]);
+/** side: where the blade is afterwards (U high right, V high left, L left, R right)   feet: [left, right] after the step: how far to his left, how far back, turned out */
+const RF = [[.15, .34, 38], [-.13, -.36, 0]], LF = [[.13, -.36, 0], [-.15, .34, -38]], WIDE = [[.17, .48, 46], [-.12, -.50, 0]], WIDL = [[.12, -.50, 0], [-.17, .48, -46]];
+export const SWINGS = {
+  kesa: { tau: 60, k: HIGH, side: 'L', feet: RF }, rise: { tau: -148, k: other(LOW), side: 'U', feet: LF }, flat: { tau: 86, k: FLAT, side: 'L', feet: RF }, back: { tau: -86, k: other(FLAT), side: 'R', feet: LF },
+  kesaL: { tau: -60, k: other(HIGH), side: 'R', feet: LF }, low: { tau: 116, k: LOW, side: 'V', feet: RF }, split: { tau: 3, k: STRAIGHT, side: 'L', feet: WIDE }, rush: { tau: 72, k: FLAT, side: 'L', feet: WIDE },
+};
+export const STAND = { // the ways he waits, each where a cut has left the blade
+  M: { yaw: -24, lean: 7, roll: 0, h: [-.15, -.34, .17], q: held([-.24, -.62, .75], [0, -1, -.4]), p: [0, 0, -.08], feet: RF },
+  U: { yaw: -34, lean: 4, roll: 3, h: [-.20, -.14, .54], q: held([-.12, .42, .90], [0, -1, .3]), p: [0, .03, -.07], feet: LF }, V: { yaw: 30, lean: 4, roll: -3, h: [.10, -.16, .54], q: held([.16, .42, .90], [0, -1, .3]), p: [0, .03, -.07], feet: RF },
+  L: { yaw: 40, lean: 14, roll: -3, h: [.08, -.28, .04], q: held([.74, -.30, -.60], [.1, -1, -.2]), p: [0, -.05, -.13], feet: RF }, R: { yaw: -46, lean: 12, roll: 3, h: [-.20, -.16, .03], q: held([-.60, .60, -.50], [-.5, -1, -.2]), p: [0, -.02, -.13], feet: LF },
+};
+export const GUARD = { // blade against the way his comes
+  mid: { yaw: -8, lean: 8, roll: 0, h: [-.10, -.38, .22], q: held([.52, -.36, .78], [0, -1, -.2]), p: [0, .02, -.11], feet: RF },
+  high: { yaw: -10, lean: -12, roll: 0, h: [-.24, -.38, .76], q: held([.94, -.18, .16], [0, -.4, 1]), p: [0, .05, -.21], feet: WIDE, to: { yaw: -60, lean: 4, roll: 12, h: [-.40, -.36, .62], q: held([-.34, -.30, .90], [-1, -.3, 0]), p: [-.03, -.05, -.09] }, side: 'U' },
+  left: { yaw: 44, lean: 4, roll: -12, h: [.20, -.42, .14], q: held([.20, -.20, .95], [1, -.3, 0]), p: [-.12, .05, -.16], feet: WIDL, to: { yaw: 84, lean: 10, roll: -16, h: [.16, -.48, .22], q: held([.80, -.40, .44], [.6, -.5, -.5]), p: [.04, -.06, -.12] }, side: 'L' },
+  right: { yaw: -52, lean: 2, roll: 12, h: [-.24, -.42, .18], q: held([-.16, -.20, .96], [-1, -.3, 0]), p: [.12, .05, -.12], feet: RF, to: { yaw: -92, lean: 6, roll: 16, h: [-.22, -.48, .20], q: held([-.82, -.40, .40], [-.6, -.5, -.5]), p: [-.04, -.06, -.12] }, side: 'R' },
+  low: { yaw: -24, lean: 28, roll: 4, h: [-.12, -.36, .32], q: held([.30, -.46, -.84], [1, -.2, 0]), p: [.06, .08, -.25], feet: RF, to: { yaw: 34, lean: 16, roll: -6, h: [.06, -.44, .24], q: held([.82, -.40, -.40], [.4, -.6, .6]), p: [-.06, -.04, -.17] }, side: 'L' },
+};
+/** The master's blows in the same way, and how he meets each of mine. */
+export const HIS = { over: 'kesa', late: 'split', sweep: 'flat', one: 'kesa', two: 'back', rise: 'low', smash: 'split', last: 'kesa', lunge: 'rush', answer: 'back' }, MEETS = { kesa: 'high', split: 'high', kesaL: 'high', flat: 'left', low: 'left', rush: 'left', back: 'right', rise: 'right' };
+const COLS = 10; export const flat = o => [o.yaw, o.lean, o.roll, ...o.h, 0, ...o.p];
+/** A smooth curve through the keys with the speed of both neighbours. */
+function curve(t, ts, ks, j) { const n = ts.length; if (t <= ts[0]) return ks[0][j]; if (t >= ts[n - 1]) return ks[n - 1][j]; let i = 0; while (t > ts[i + 1]) i++; const sl = a => (ks[a + 1][j] - ks[a][j]) / (ts[a + 1] - ts[a]), m = a => a === 0 || a === n - 1 ? 0 : (sl(a - 1) * (ts[a + 1] - ts[a]) + sl(a) * (ts[a] - ts[a - 1])) / (ts[a + 1] - ts[a - 1]); const h = ts[i + 1] - ts[i], u = (t - ts[i]) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * ks[i][j] + (u3 - 2 * u2 + u) * h * m(i) + (3 * u2 - 2 * u3) * ks[i + 1][j] + (u3 - u2) * h * m(i + 1); }
+/** The pose of a cut at a moment.   from: how he stood when it began   hit: [first, last]   dur   big: how wide */
+export function swing(name, t, hit, dur, from, big = 1, stand = STAND) {
+  const S = SWINGS[name], [h0, h1] = hit, quick = min(.11, h0 * .62), w = h0 - quick, f = h1 + .11, r = min(dur, f + .30), end = stand[S.side], ts = [0, w, h0, h1, f, r], long = w > .3, K = S.k.map((k, i) => k.map((x, j) => j < 3 || j === 6 ? x * (i === 0 || i === 3 ? big : 1) : x)), E = flat(end); E[6] = K[3][6]; const A = from ? from.v.slice() : flat(end); A[6] = K[0][6]; const ks = [A, ...K, E], v = []; if (long) { /* he draws it back and holds it there */ ts.splice(1, 0, w * .62); ks.splice(1, 0, K[0].map((x, j) => j < 6 ? x * .93 : x)); } for (let j = 0; j < COLS; j++) v.push(curve(t, ts, ks, j));
+  let q = onPlane(S.tau, v[6]); if (from && t < w) q = from.q.clone().slerp(onPlane(S.tau, K[0][6]), smooth(0, long ? w * .62 : w, t)); const back = smooth(f + .02, r, t); if (back > 0) q.slerp(end.q, back); return { v, q, feet: S.feet, side: S.side, step: h0 };
+}
+export const still = o => ({ v: flat(o), q: o.q.clone(), feet: o.feet });
+export function between(a, b, u) { return { v: a.v.map((x, i) => lerp(x, b.v[i], u)), q: a.q.clone().slerp(b.q, u), feet: u > .5 ? b.feet : a.feet }; }
