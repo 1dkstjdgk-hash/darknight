@@ -1,5 +1,5 @@
 // What a body does for each thing that happens in the rules. Every blow is an animator's movement, stretched so that the blade arrives exactly when the rules say so.
-import * as T from './three.js'; import { sample, gait, mix, Pose, CLIPS, B, spring, clamp, lerp, smooth, FPS } from './anim.js'; import { Person, COMMON } from './people.js'; import { SWINGS, STAND, GUARD, HIS, MEETS, swing, still, between } from './blade.js';
+import * as T from './three.js'; import { sample, gait, mix, Pose, CLIPS, B, spring, clamp, lerp, smooth, FPS } from './anim.js'; import { Person, COMMON } from './people.js'; import { SWINGS, STAND, GUARD, HIS, MEETS, swing, still, between } from './blade.js'; import { FOE_STAND, FOE_FLICK, foeSwing } from './foes.js';
 const V = T.Vector3, Q = T.Quaternion, { sin, cos, PI, abs, min, max, exp, sign } = Math, D = PI / 180, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1);
 /** Blow: clip, then pairs of moment in the game and moment in the clip. */
 const A = 'Sword_Regular_A', Bc = 'Sword_Regular_B', C = 'Sword_Regular_C', O = 'Sword_Attack', DA = 'Sword_Dash', K = 'Sword_Regular_Combo';
@@ -20,6 +20,8 @@ const _q = new Q, _v = new V; let tmp, tmp2;
 const KIDS = {}; function twist(p, bone, axis, a) { if (!a) return; if (bone.startsWith('thigh') || bone.startsWith('shin')) KIDS[bone] ||= ['thigh', 'shin', 'foot', 'toe'].slice(bone[0] === 's' ? 1 : 0).map(n => B[n + bone.slice(-2)]); const list = KIDS[bone] ||= (() => { const all = { spine: ['spine', 'chest', 'neck', 'head', 'clav', 'arm', 'fore', 'hand'], chest: ['chest', 'neck', 'head', 'clav', 'arm', 'fore', 'hand'], neck: ['neck', 'head'], head: ['head'], 'arm.R': ['arm.R', 'fore.R', 'hand.R'], 'arm.L': ['arm.L', 'fore.L', 'hand.L'], hips: Object.keys(B).map(k => k) }[bone]; return Object.keys(B).filter(k => all.some(x => k === x || k === x + '.L' || k === x + '.R')).map(k => B[k]); })(); _q.setFromAxisAngle(axis, a); for (const i of list) p.q[i].premultiply(_q); }
 /** How much of the fighting stance stays in each part of him while he walks. */
 const HELD = [['spine', .45], ['chest', .8], ['neck', .9], ['head', .9], ...['clav', 'arm', 'fore', 'hand'].flatMap(n => [[n + '.L', .97], [n + '.R', .97]])], CALM = [['chest', .3], ['neck', .5], ['head', .6], ['clav.R', .8], ['arm.R', .8], ['fore.R', .85], ['hand.R', .9]], TRAIL = [['arm.R', new T.Euler(.42, 0, .10)], ['fore.R', new T.Euler(.10, 0, .05)], ['hand.R', new T.Euler(.1, 0, 0)]];
+/** Cut impact direction in the struck foe's body space: [sx (+left/-right away from blade), sy (+up/-down)]. */
+const HURT = { kesa: [-.85, -.55], kesaL: [.85, -.55], flat: [-1, .05], rush: [-1, -.25], back: [1, .05], low: [-.75, .80], rise: [.75, .80], split: [-.12, -1] };
 let BODY; const AIM = {}, ROUND = ['head', 'chest', 'hips', 'foot.L', 'foot.R', 'hand.L', 'hand.R', 'fore.L', 'fore.R', 'shin.L', 'shin.R'];
 export class Actor {
   constructor(name, size, scene) {
@@ -59,11 +61,78 @@ export class Actor {
       case 'flick': { const G = GUARD[MEETS[f.by] || 'high'], k = between(go(still(G), 46), still({ ...(G.to || G), feet: G.feet }), smooth(.05, .2, t) * .7); k.feet = G.feet; this.lay(g, k); one(); return .014; }
     } return 0;
   }
+  /** Hand-made stances and blows for the spearman and the knight (foes.js). */
+  foe_(g, f, dt) {
+    if (this.name !== 'spear' && this.name !== 'knight') return 0;
+    if (f.peace > 0) return 0;
+    const t = f.t, base = FOE_STAND[this.name], go = (to, rate) => { const k = this.kam && this.handWas ? between(this.kam, to, 1 - exp(-dt * rate)) : to; k.feet = to.feet; return k; };
+    switch (f.st) {
+      case 'idle': case 'walk': {
+        const want = still(base);
+        if (this.pole) { const c = 1 - smooth(1.65, 2.35, f.close ?? 9); if (c > 0) want.q.slerp(aim(60, 8), c); }
+        const k = go(want, 7), b = this.b, v = { ...k, v: k.v.slice() };
+        if (b.going) { /* subtle weight shift with each tread step */
+          const sv = b.sideV || 0; this.sv = (this.sv || 0) + (sv - (this.sv || 0)) * (1 - exp(-dt * 8));
+          const ph = (b.fph || 0) * 2 * PI, a = smooth(.25, 1.4, abs(this.sv)) * sign(this.sv), w = this.pole ? 1 : .75;
+          v.v[2] += 5 * a * w; v.v[7] += (.025 * sin(ph) + .03 * a) * w; v.v[9] -= (.018 + .022 * (.5 - .5 * cos(ph * 2))) * w; v.v[0] += 4 * sin(ph) * w;
+        }
+        this.lay(g, v, 1); this.kam = k; return .035;
+      }
+      case 'blow': {
+        const id = f.id || f.move?.act; if (!id) return 0;
+        if (this.fresh_ || !this.from) {
+          this.from = this.handWas && this.kam ? { v: this.kam.v.slice(), q: this.kam.q.clone() } : null;
+          if (!this.from) { const k = still(base); this.from = { v: k.v, q: k.q }; }
+        }
+        const k = foeSwing(id, t, id.startsWith('jab') ? f.move.hit.map(x => x + .04) : f.move.hit, f.move.dur, this.from); /* the point of a long shaft is there before the hands are */ if (!k) return 0;
+        this.lay(g, k);
+        this.air = k.air || null;
+        this.now = t < f.move.hit[0] ? f.move.hit[0] - t : 0;
+        if (t < f.move.hit[0] - (id === 'leap' ? .40 : .24) || t > k.recover) { this.now = 0; this.steps = base.feet; }
+        return .018;
+      }
+      case 'flick': {
+        const G = FOE_FLICK[this.name][MEETS[f.by] || 'high'], k = between(go(still(G), 42), still({ ...(G.to || G), feet: G.feet }), smooth(.04, .20, t) * .75);
+        k.feet = G.feet; this.lay(g, k); return .016;
+      }
+    } return 0;
+  }
+  /** Directional hurt reaction for enemies: trunk snaps within 0.05s, shoulders and head lag, one foot steps back. */
+  foeHurt(g, f, stage, dt) {
+    const h = f.hard ? 1 : 0, [sx, sy] = HURT[f.by] || HURT.kesa;
+    this.ht = this.fresh_ ? max(.012, f.t) : max(f.t, (this.ht || 0) + (f.t === this.ft0 ? dt * 2.8 : dt)); this.ft0 = f.t;
+    const t = this.ht, T = h ? .44 : .35;
+    const e0 = smooth(0, .045, t) * (1 - smooth(.065, T, t));
+    const e1 = smooth(.018, .085, t) * (1 - smooth(.105, T + .04, t));
+    const e2 = smooth(.030, .105, t) * (1 - smooth(.125, T + .06, t));
+    const mag = (this.name === 'master' ? (stage === 1 ? .36 : .95) : this.name === 'spear' ? 1.0 : .85) * (h ? (this.name === 'master' && stage === 1 ? 1.65 : 1.32) : 1);
+    if (this.name === 'master') this.stance(g, f, stage);
+    else { this.lay(g, still(FOE_STAND[this.name])); this.hand = 0; }
+    this.im = null; if (this.b.give) this.b.give.set(0, 0, 0); // keep recoil clean and tremor-free along the cut direction
+    const yaw = sx * 32 * D * mag, roll = sx * 22 * D * mag, lean = (-8 - 28 * sy) * D * mag, ec = lerp(e0, e1, .65);
+    twist(g, 'spine', Z, yaw * .45 * e0); twist(g, 'spine', Y, roll * .45 * e0); twist(g, 'spine', X, lean * .45 * e0);
+    twist(g, 'chest', Z, yaw * .55 * ec); twist(g, 'chest', Y, roll * .55 * ec); twist(g, 'chest', X, lean * .55 * ec);
+    twist(g, 'arm.R', X, (-18 - 14 * sy) * D * mag * e1); twist(g, 'arm.R', Z, sx * 20 * D * mag * e1);
+    const hl = e2 * .42 - max(0, e0 - e2) * .55; // head resists early snap, then whips through
+    twist(g, 'neck', Z, yaw * .40 * hl); twist(g, 'head', Z, yaw * .60 * hl);
+    twist(g, 'neck', Y, roll * .40 * hl); twist(g, 'head', Y, roll * .60 * hl);
+    twist(g, 'neck', X, lean * .35 * hl); twist(g, 'head', X, lean * .55 * hl);
+    g.hip.x += sx * .13 * mag * e0; g.hip.y += (.14 + .06 * max(0, sy)) * mag * e0; g.hip.z -= (.07 + .14 * max(0, -sy)) * mag * e0;
+    const rq = new Q().setFromAxisAngle(Z, yaw * ec).multiply(new Q().setFromAxisAngle(Y, roll * ec)).multiply(new Q().setFromAxisAngle(X, lean * ec));
+    if (this.hiltTo > 0) { this.goalHilt.applyQuaternion(rq); this.goalHilt.x += sx * .10 * mag * e1; this.goalHilt.y += .08 * mag * e1; this.goalHilt.z += (.06 + .06 * sy) * mag * e1; }
+    if (this.aimTo > 0) { this.goalAim.premultiply(rq).premultiply(_q.setFromAxisAngle(Z, sx * 22 * D * mag * e1)); }
+    if (this.name === 'master' && stage === 1) { this.two = 0; this.behind = 1; } else if (h && e1 > .4) this.two = 0;
+    const base = (FOE_STAND[this.name] || STAND.M).feet, ft = [base[0].slice(), base[1].slice()];
+    const idx = sy < -.8 ? (ft[0][1] < ft[1][1] ? 0 : 1) : (sx < 0 ? 1 : 0), stepY = .14 + .22 * mag;
+    ft[idx][0] += (idx ? -1 : 1) * .09 * mag; ft[idx][1] = min(.58, ft[idx][1] + stepY); ft[idx][2] += (idx ? -1 : 1) * 14 * mag;
+    this.steps = ft; this.now = t < .16 ? max(.08, .16 - t) : 0;
+    return .018;
+  }
   /** Where the right hand holds the hilt, seen from the hips. */
   hold(x, y, z, b = 0) { this.goalHilt.set(x, y, z + b); this.hiltTo = 1; }
   /** The wanted pose for the state he is in. Returns how softly he changes into it. */
   pose(f, stage, dt) {
-    const g = this.b.goal, t = f.t; let half = .07; this.yTo = 0; this.aimTo = 0; this.hiltTo = 0; this.free = false; this.kneel = false; this.behind = 0; this.bendTo = 0; this.hand = 0; this.now = 0; this.steps = null; { const h = this.free_(g, f, stage, dt); if (h) return h; }
+    const g = this.b.goal, t = f.t; let half = .07; this.yTo = 0; this.aimTo = 0; this.hiltTo = 0; this.free = false; this.kneel = false; this.behind = 0; this.bendTo = 0; this.hand = 0; this.now = 0; this.steps = null; this.air = null; { const h = this.free_(g, f, stage, dt) || this.foe_(g, f, dt); if (h) return h; }
     switch (f.st) {
       case 'run': case 'walk': { // real people's legs; the arms do what the weapon needs
         const me = this.name === 'pupil', calm = this.name === 'master' && stage === 1, fw = f.v * f.dir / this.b.size, v = abs(fw), top = fw < 0 ? 1.57 : me ? 9 : 2.1; if (this.came !== 'run' && this.came !== 'walk') { const l = this.b.P[B['foot.L']], r = this.b.P[B['foot.R']]; this.cyc = (l.y < r.y ? .04 : .54) + (fw < 0 ? .3 : 0); this.ready = me ? 1 : 0; }
@@ -85,7 +154,7 @@ export class Actor {
       case 'stance': sample('Sword_Block', .2, g); this.two = 1; g.hip.z -= .08; twist(g, 'chest', Z, -.25); this.hold(-.10, -.36, .36); this.goalAim.copy(aim(-40 + sin(this.time * 2) * 1.5, 14)); this.aimTo = 1; half = .09; break;
       case 'stagger': { sample('Hit_Chest', .04 + min(.34, t * .8), g); const a = exp(-t * 3.0) * smooth(0, .05, t); g.hip.z -= .06 * a; twist(g, 'spine', X, -.34 * a); twist(g, 'chest', Z, -.45 * a); twist(g, 'arm.R', X, -1.1 * a); g.hip.y += .10 * a; this.goalAim.copy(aim(95 * a - 14 * (1 - a), 30 + (this.open || 0) * 80 * a)); this.aimTo = .85; this.two = 0; half = .03; break; }
       case 'bounce': { /* my steel was thrown back: it drags the arms up and over, and the trunk after them */ const a = smooth(0, .05, t) * (1 - smooth(.13, .36, t)); this.stance(g, f, stage); twist(g, 'spine', X, -.20 * a); twist(g, 'chest', Z, -.45 * a); g.hip.z -= .07 * a; g.hip.y += .10 * a; this.goalAim.slerp(aim(112, -34), a); this.aimTo = 1; this.hold(lerp(-.07, -.24, a), lerp(-.27, -.16, a), lerp(.05, .46, a)); this.two = a > .6 ? 0 : 1; half = .022; break; }
-      case 'hurt': { const h = f.hard ? 1 : 0, e = smooth(0, .05, t) * exp(-max(0, t - .05) * (h ? 4.2 : 6.5)); sample('Hit_Chest', .05 + t * (h ? .8 : 1), g); twist(g, 'spine', X, -(h ? .42 : .2) * e); twist(g, 'chest', Z, (h ? .5 : .24) * e); twist(g, 'head', X, (h ? .2 : .08) * e); g.hip.y += (h ? .10 : .03) * e; if (h) { twist(g, 'arm.R', X, -.5 * e); } this.two = 0; half = .02; break; }
+      case 'hurt': { if (this.name !== 'pupil') { half = this.foeHurt(g, f, stage, dt); break; } const h = f.hard ? 1 : 0, e = smooth(0, .05, t) * exp(-max(0, t - .05) * (h ? 4.2 : 6.5)); sample('Hit_Chest', .05 + t * (h ? .8 : 1), g); twist(g, 'spine', X, -(h ? .42 : .2) * e); twist(g, 'chest', Z, (h ? .5 : .24) * e); twist(g, 'head', X, (h ? .2 : .08) * e); g.hip.y += (h ? .10 : .03) * e; if (h) { twist(g, 'arm.R', X, -.5 * e); } this.two = 0; half = .02; break; }
       case 'broken': sample('Idle_Shield_Break', clamp(t * 1.0, 0, CLIPS.Idle_Shield_Break.len), g); this.two = 0; half = .04; break;
       case 'change': { const to = f.to, q = smooth(.1, .5, t); if (to === 3) { const h = smooth(0, .1, t) * (1 - smooth(.35, .7, t)); this.stance(g, f, 3); sample('Hit_Chest', .05 + min(.35, t * .8), tmp); twist(tmp, 'spine', X, -.3); g.hip.y += .12 * h; mix(g, tmp, h); this.aimTo = 1 - h; } else { this.stance(tmp2, f, 2); this.stance(g, f, 1); mix(g, tmp2, q); this.two = smooth(.35, .7, t); this.behind = 1 - smooth(.12, .5, t); this.goalAim.slerpQuaternions(aim(-24, 10), aim(30, 2), smooth(.3, .75, t)); this.aimTo = 1; } half = .06; break; }
       case 'roll': { /* head and knees in, over the shoulder, close to the ground, up again sliding */ sample('Roll', along([[0, .16], [.07, .40], [.16, .62], [.30, .90], [.40, 1.10], [.46, 1.24]], t), g); const c = smooth(.02, .10, t) * (1 - smooth(.28, .40, t)); const ax = _v.set(1, 0, 0).applyQuaternion(g.q[B.hips]).clone(); for (const s of ['.L', '.R']) { twist(g, 'thigh' + s, ax, -(s === '.L' ? .95 : .7) * c); twist(g, 'shin' + s, ax, .75 * c); } twist(g, 'spine', ax, .38 * c); twist(g, 'chest', ax, .30 * c); twist(g, 'head', ax, .45 * c); this.b.fk(g); let lo = 9; const P = this.b.P; for (const n of ROUND) lo = min(lo, P[B[n]].z - (n === 'head' ? .10 : n.startsWith('foot') ? .085 : .07)); const q = smooth(.0, .07, t); g.hip.z -= lo * q; this.yTo = this.flat ? 0 : -.8 * sin(PI * clamp(t / .46)); this.free = true; this.two = 0; half = .026; break; }
@@ -102,11 +171,11 @@ export class Actor {
   /** One moment of him. real: seconds that also pass while everything stands still. */
   tick(f, stage, dt, real, time, wind, at) {
     const b = this.b; this.time += dt; this.hitN ||= 0; const key = f.st + (f.move ? f.move.act : '') + (f.n || 0) + (f.st === 'cut' || f.st === 'blow' ? '#' + (f.u === undefined ? 0 : 0) : ''); const again = f.st !== this.st0 || f.t < this.t0 - 1e-6; this.came = this.st0; this.st0 = f.st; this.t0 = f.t; this.fresh_ = again; this.handWas = this.hand; const half = this.pose(f, stage, dt); if (!this.hand) { this.from = null; } if (again && dt > 0) b.cutTo(b.goal, half, dt); 
-    const want = f.dir > 0 ? 80 * D : -80 * D; const side = f.st === 'blow' || f.st === 'cut' ? 4 * D * f.dir : 0; if (this.yaw === null) { this.yaw = want; } spring(this, 'yaw', want + side, f.st === 'roll' ? .03 : .065, dt); b.yaw = this.yaw + (f.th || 0); this.th = f.th || 0; { /* seen from behind he also goes sideways: the hips turn to where he goes, the trunk stays on his man */ { const to = f.hip || 0; while ((this.hip || 0) - to > PI) this.hip -= 2 * PI; while ((this.hip || 0) - to < -PI) this.hip += 2 * PI; spring(this, 'hip', to, f.st === 'roll' ? .03 : f.whole ? .085 : .07, dt); } const a = this.hip || 0; if (abs(a) > .01) { b.yaw += a; if (!this.free && !f.whole) { twist(b.goal, 'spine', Z, -a * .55); twist(b.goal, 'chest', Z, -a * .45); _q.setFromAxisAngle(Z, -a); this.goalAim.premultiply(_q); this.goalHilt.applyQuaternion(_q); } } } this.y = (this.y || 0) + ((this.yTo || 0) - (this.y || 0)) * (1 - exp(-dt * 20)); { const [x, y] = f.at || [f.x, 0], t = f.th || 0; b.pos.set(x - sin(t) * this.y, y + cos(t) * this.y, 0); }
+    const want = f.dir > 0 ? 80 * D : -80 * D; const side = f.st === 'blow' || f.st === 'cut' ? 4 * D * f.dir : 0; if (this.yaw === null) { this.yaw = want; } spring(this, 'yaw', want + side, f.st === 'roll' ? .03 : .065, dt); b.yaw = this.yaw + (f.th || 0); this.th = f.th || 0; { /* seen from behind he also goes sideways: the hips turn to where he goes, the trunk stays on his man */ { const to = f.hip || 0; this.hip ||= 0; while (this.hip - to > PI) this.hip -= 2 * PI; while (this.hip - to < -PI) this.hip += 2 * PI; spring(this, 'hip', to, f.st === 'roll' ? .03 : f.whole ? .055 : .06, dt); } const a = this.hip || 0; if (abs(a) > .01) { b.yaw += a; if (!this.free && !f.whole) { twist(b.goal, 'spine', Z, -a * .55); twist(b.goal, 'chest', Z, -a * .45); _q.setFromAxisAngle(Z, -a); this.goalAim.premultiply(_q); this.goalHilt.applyQuaternion(_q); } } } this.y = (this.y || 0) + ((this.yTo || 0) - (this.y || 0)) * (1 - exp(-dt * 20)); { const [x, y] = f.at || [f.x, 0], t = f.th || 0; b.pos.set(x - sin(t) * this.y, y + cos(t) * this.y, 0); }
     spring(b, 'aimW', this.aimTo, f.st === 'guard' || f.st === 'parry' || f.st === 'flick' ? .018 : .045, dt); b.aimW = clamp(b.aimW); if (this.aimTo > 0) { if (this.hand) b.swordAim.slerp(this.goalAim, this.handWas ? 1 : 1 - exp(-dt * 30)); else if (this.aimWas > .02) b.swordAim.slerp(this.goalAim, 1 - exp(-dt * (f.st === 'guard' || f.st === 'flick' || f.st === 'parry' ? 42 : 16))); else b.swordAim.copy(this.goalAim); } this.aimWas = b.aimW; { const q = f.st === 'guard' || f.st === 'flick' || f.st === 'parry' ? .02 : .05; spring(b, 'hiltW', this.hiltTo, q, dt); b.hiltW = clamp(b.hiltW); if (this.hiltTo > 0) { if (this.hand) b.hilt.lerp(this.goalHilt, this.handWas ? 1 : 1 - exp(-dt * 30)); else if (b.hiltW < .05) b.hilt.copy(this.goalHilt); else b.hilt.lerp(this.goalHilt, 1 - exp(-dt * .69 / q)); } } b.two = this.two; b.behind = this.behind;
     // a blow that is felt: the trunk gives way and comes back
     spring(this, 'jolt', 0, .05, dt); if (abs(this.jolt) > .002) { twist(b.goal, 'chest', X, -this.jolt); twist(b.goal, 'head', X, this.jolt * .5); }
-    this.swingBody(dt, b.goal); const stp = { cut: .30, hurt: .17, stagger: .17, bounce: .15, parry: .16, guard: .13, flick: .15, broken: .2, idle: .15, blow: .34, stance: .2, change: .2 }[f.st]; const tread = (() => { /* who stands on his own feet */ const own = this.hand || ['bounce', 'stagger', 'hurt', 'flick', 'guard', 'parry'].includes(f.st) && (this.name === 'pupil' || this.name === 'master') || (f.st === 'idle' || f.st === 'walk') && abs(f.lat || 0) > .2; if (!own || this.free || this.kneel || f.whole && f.st === 'run') return null; const o = this.old_ ||= { x: b.pos.x, y: b.pos.y, vx: 0, vy: 0 }; return { v: [o.vx, o.vy], feet: this.steps || STAND.M.feet, now: this.now }; })(); { const o = this.old_ ||= { x: b.pos.x, y: b.pos.y, vx: 0, vy: 0 }; if (dt > 0) { const k = 1 - exp(-dt * 28); let vx = (b.pos.x - o.x) / dt, vy = (b.pos.y - o.y) / dt; const q = Math.hypot(vx, vy); if (q > 9) vx = vy = 0; o.vx += (vx - o.vx) * k; o.vy += (vy - o.vy) * k; o.x = b.pos.x; o.y = b.pos.y; } }
+    this.swingBody(dt, b.goal); const stp = { cut: .30, hurt: .17, stagger: .17, bounce: .15, parry: .16, guard: .13, flick: .15, broken: .2, idle: .15, blow: .34, stance: .2, change: .2 }[f.st]; const tread = (() => { /* who stands on his own feet */ const own = this.hand || ['bounce', 'stagger', 'hurt', 'flick', 'guard', 'parry'].includes(f.st) && (this.name === 'pupil' || this.name === 'master' || this.name === 'spear' || this.name === 'knight') || (f.st === 'idle' || f.st === 'walk') && abs(f.lat || 0) > .2; if (!own || this.free || this.kneel || f.whole && f.st === 'run') return null; const o = this.old_ ||= { x: b.pos.x, y: b.pos.y, vx: 0, vy: 0 }; return { v: [o.vx, o.vy], feet: this.steps || FOE_STAND[this.name]?.feet || STAND.M.feet, now: this.now, air: this.air }; })(); { const o = this.old_ ||= { x: b.pos.x, y: b.pos.y, vx: 0, vy: 0 }; if (dt > 0) { const k = 1 - exp(-dt * 28); let vx = (b.pos.x - o.x) / dt, vy = (b.pos.y - o.y) / dt; const q = Math.hypot(vx, vy); if (q > 9) vx = vy = 0; o.vx += (vx - o.vx) * k; o.vy += (vy - o.vy) * k; o.x = b.pos.x; o.y = b.pos.y; } }
     if (dt > 0) { b.solve(dt, { tread, step: this.kneel || this.free ? 0 : stp, gait: f.st === 'run' || f.st === 'walk', plant: f.st !== 'run' && f.st !== 'walk' && !this.free && !this.kneel && !(f.move && ACT[f.move.act]?.[0] === C && f.t < f.move.hit[1]), free: this.free, kneel: this.kneel, reach: f.st === 'run' || f.st === 'walk' ? .09 : stp && f.st !== 'cut' && f.st !== 'blow' ? .40 : .30, slip: f.st === 'run' || f.st === 'walk' ? 3 : f.st === 'idle' || f.st === 'guard' ? 5 : 1.2, pole: this.pole }); this.p.dress(dt, wind, time); this.feet(f); }
     if (this.hat) this.hats(dt, f); if (this.swordFly) this.flying(dt);
   }

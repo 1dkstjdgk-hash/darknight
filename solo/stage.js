@@ -56,7 +56,7 @@ vec2 drops(vec2 p){vec2 s=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?2.6:3.7)+
   halo(i, at, size, c, k) { const s = this.halos[i]; s.visible = k > .01; if (!s.visible) return; s.position.copy(at); s.scale.setScalar(size); s.material.color.setRGB(c[0], c[1], c[2]).multiplyScalar(k); }
   slash(at, ang, len, wide, c, life = .16) { const o = this.cuts[this.ci = (this.ci + 1) % 3]; o.m.position.copy(at); o.m.quaternion.copy(this.cam.quaternion); o.m.rotateZ(ang); o.m.scale.set(len, wide, 1); o.m.material.uniforms.c.value.setRGB(...c); o.l = o.L = life; }
   /** One push of the eye along a blow, and back.   x: right, z: up (metres at the men), near: part of the way closer */
-  punch(x, z, near = 0) { const e = this.eye; e.px = (e.px || 0) + x; e.pz = (e.pz || 0) + z; e.near = min(.14, (e.near || 0) + near); }
+  punch(x, z, near = 0) { const e = this.eye; e.px = (e.px || 0) + x; e.pz = (e.pz || 0) + z; e.near = min(.14, (e.near || 0) + near * (this.follow ? .5 : 1)); }
   settle(dt) { const e = this.eye; for (const [k, half] of [['px', .05], ['pz', .05], ['near', .075]]) { const y = 1.3863 / half, q = exp(-y * dt), x = e[k] || 0, j = (e['v' + k] || 0) + x * y; e[k] = q * (x + j * dt); e['v' + k] = q * ((e['v' + k] || 0) - j * y * dt); } }
   ring(x, y, k = 1) { const r = this.rings[this.ringI = (this.ringI + 1) % 10]; r.set(x, y, COMMON.uTime.value, k); }
   splash(x, y, k = 1) { if (this.wet(x, y) < .35) return; this.ring(x, y, .5 + .5 * k); this.burst({ x, y, z: .03 }, Math.round(9 * k), { c: [.34, .46, .6], sp: 1.3 * k, up: 1.1 * k, spread: .8, life: .38, w: .006, len: .02 }); }
