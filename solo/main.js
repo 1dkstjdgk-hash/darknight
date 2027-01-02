@@ -64,7 +64,7 @@ function bodies(dt, real) {
 }
 // ---- seen from behind, by the book: free, I run where the key says and my body turns there. With the wheel or Q I fix my eye on a man: then my front stays on him and the keys go to him, from him and round him.
 // The rules know only near and far on a line. So the line always goes through me and the nearest man, wherever we stand.
-const ROLL_V = 6.6, CATCH = 4.6, JOG = 4.0, DASH = 5.9, W = { lock: null, on: false, x: 0, y: 0, a: 0, face: 0, vx: 0, vy: 0, T: null, roll: null, locked: false }, wrap = a => Math.atan2(sin(a), Math.cos(a)), MID = .6, WIDE = 6.6, road = y => clamp(y, MID - WIDE, MID + WIDE), keysIn = () => [(DOWN.has('r') ? 1 : 0) - (DOWN.has('l') ? 1 : 0) || game.side || 0, (DOWN.has('d') ? 1 : 0) - (DOWN.has('a') ? 1 : 0) || game.ahead || 0];
+const ROLL_V = 6.6, CATCH = 4.6, JOG = 4.0, DASH = 6.2, W = { lock: null, on: false, x: 0, y: 0, a: 0, face: 0, vx: 0, vy: 0, T: null, roll: null, locked: false }, wrap = a => Math.atan2(sin(a), Math.cos(a)), MID = .6, WIDE = 6.6, road = y => clamp(y, MID - WIDE, MID + WIDE), keysIn = () => [(DOWN.has('r') ? 1 : 0) - (DOWN.has('l') ? 1 : 0) || game.side || 0, (DOWN.has('d') ? 1 : 0) - (DOWN.has('a') ? 1 : 0) || game.ahead || 0];
 /** Where somebody really stands. */
 const spot = f => !third ? [f.x, 0] : f === F.me ? [W.x, W.y] : [(f.fx || 0) + Math.cos(f.th || 0) * f.x, (f.fy || 0) + sin(f.th || 0) * f.x];
 /** A direction along the line of the fight, in the real place. */
@@ -89,24 +89,30 @@ function lockOn() {
 }
 /** Whom a cut or a guard would take now: the near man in front of where I want to go. */
 function caught(guard) { const T = W.T, [kx, kz] = keysIn(); if (!T || T.dead) return false; if (W.lock === T) return true; const g = gapTo(T); if (g > (guard ? 5 : CATCH)) return false; if (guard) return true; const want = kx || kz ? W.a + Math.atan2(-kx, kz) : W.face; return abs(wrap(aimTo(T) - want)) < (g < 2.4 ? 2.0 : 1.2); }
+/** From what he does to what the keys want, as a body does it: at once, but never from nothing to everything.   v: how fast he wants to be */
+function drive(h, dx, dy, n, v) {
+  const sp = Math.hypot(W.vx, W.vy); if (!n) { const k = max(0, sp - (sp > 4.6 ? 42 : 44) * h) / (sp || 1); W.vx *= k; W.vy *= k; return; }
+  const along = sp > .3 ? (W.vx * dx + W.vy * dy) / sp : 1; if (W.on || along < -.2) { /* fixed on a man, or back the way he came: against what he has in his legs */ const ax = dx * v - W.vx, ay = dy * v - W.vy, a = Math.hypot(ax, ay), k = min(1, (along < 0 ? 62 : 38) * h / (a || 1)); W.vx += ax * k; W.vy += ay * k; return; }
+  const o = sp > .3 ? wrap(Math.atan2(dy, dx) - Math.atan2(W.vy, W.vx)) : 0, a = Math.atan2(dy, dx) - sign(o) * max(0, abs(o) - (sp > 4.6 ? 13 : 20) * h), to = v * (1 - .3 * min(1, abs(o))), s = to > sp ? min(to, sp + (sp < JOG ? 34 : 11) * h) : max(to, sp - 30 * h); W.vx = Math.cos(a) * s; W.vy = sin(a) * s;
+}
 function around(h, x0, was) {
   const m = F.me; if (F.stop > 0) return; turning(h); const T = W.T, play = F.phase === 'play', [kx, kz] = play ? keysIn() : [0, 0]; if (W.lock && (W.lock.dead || gapTo(W.lock) > 18 || !play)) { const old = W.lock; W.lock = null; if (play && old.dead) for (const f of F.foes) if (!f.dead && gapTo(f) < 9) W.lock = f; }
   const free = m.st === 'idle' || m.st === 'run', n = Math.hypot(kx, kz), begun = m.st === 'roll' && !was; W.dash = free && n > 0 && !!(DOWN.has('dash') || game.dash); if (m.st !== 'roll') W.roll = null;
   if (free) W.on = !!W.lock && !W.dash || !play; else if (m.st === 'guard' || m.st === 'parry') W.on = caught(true); else if (m.st === 'cut') { if (m.t < h * 1.6) W.on = W.can; } else if (m.st !== 'roll') W.on = W.on || gapTo(T) < CATCH; W.locked = W.on;
   const th = T.gone && T.art === 'mist' ? W.face : aimTo(T), ux = W.on ? Math.cos(th) : Math.cos(W.face), uy = W.on ? sin(th) : sin(W.face), a = W.lock && !W.dash ? th : W.a, c = Math.cos(a), s = sin(a), dx = n ? (kz * c + kx * s) / n : 0, dy = n ? (kz * s - kx * c) / n : 0; /* u: my front */
   if (begun) { /* where the key says; no key: back */ W.roll = n ? { x: dx, y: dy } : gapTo(T) < 5 && !T.dead ? { x: -Math.cos(th), y: -sin(th) } : { x: -Math.cos(W.face), y: -sin(W.face) }; W.rollK = W.roll.x * Math.cos(th) + W.roll.y * sin(th) > .8 && gapTo(T) < 5 ? m.far : 1; }
-  if (W.roll) { const v = ROLL_V * W.rollK * (1 - .78 * m.t / .46); m.x = x0; W.x += W.roll.x * v * h; W.y += W.roll.y * v * h; W.face = Math.atan2(W.roll.y, W.roll.x); W.vx = W.roll.x * JOG * .5; W.vy = W.roll.y * JOG * .5; }
+  if (W.roll) { const v = ROLL_V * W.rollK * (1 - .78 * m.t / .46); m.x = x0; W.x += W.roll.x * v * h; W.y += W.roll.y * v * h; W.face = Math.atan2(W.roll.y, W.roll.x); { const k = n ? JOG * .9 : JOG * .4; W.vx = W.roll.x * k; W.vy = W.roll.y * k; } }
   else {
     { const d = m.x - x0, k = m.st === 'cut' && !W.on ? abs(d) : 0, q = k ? [Math.cos(W.face) * k, sin(W.face) * k] : [Math.cos(m.th) * d, sin(m.th) * d]; W.x += q[0]; W.y += q[1]; } /* what the rules did to me: pushes, the step of a cut, nobody inside another */
     if (m.st === 'cut' && m.move.lat && m.t < m.move.when[1]) { const v = m.move.lat / (m.move.when[1] - m.move.when[0]); W.x += uy * v * h; W.y -= ux * v * h; }
-    const f = dx * ux + dy * uy, v = free ? W.dash ? DASH : W.lock ? f > 0 ? lerp(3.4, 3.9, f) : lerp(3.4, 3.0, -f) : JOG : m.st === 'guard' ? 1.3 : m.st === 'cut' && m.t > m.move.hit[1] + .06 ? 1.2 : 0, k = min(1, h * (n ? 12 : 16)); if (free || v) { W.vx += (dx * v - W.vx) * k; W.vy += (dy * v - W.vy) * k; } else W.vx = W.vy = 0;
-    W.x += W.vx * h; W.y += W.vy * h; if (W.on) W.face = th; else if (free && n) { const o = wrap(Math.atan2(dy, dx) - W.face), r = 15 * h; W.face = wrap(W.face + clamp(o, -r, r)); }
+    const f = dx * ux + dy * uy, v = free ? W.dash ? DASH : W.lock ? f > 0 ? lerp(3.4, 3.9, f) : lerp(3.4, 3.0, -f) : JOG : m.st === 'guard' ? 1.3 : m.st === 'cut' && m.t > m.move.hit[1] + .06 ? 1.2 : 0; if (free) drive(h, dx, dy, n, v); else { /* what he had in his legs goes on into the cut and the guard */ const k = 1 - Math.exp(-h * (m.st === 'cut' ? /^(rush|dive)$/.test(m.id) ? 45 : 16 : m.st === 'guard' || m.st === 'parry' ? 9 : 30)); W.vx += (dx * v - W.vx) * k; W.vy += (dy * v - W.vy) * k; }
+    W.x += W.vx * h; W.y += W.vy * h; if (W.on) W.face = th; else if (free && n) { const o = wrap(Math.atan2(dy, dx) - W.face), r = min(abs(o), (min(Math.hypot(W.vx, W.vy) > 4.6 ? 13 : 17, 3 + abs(o) * 22)) * h); W.face = wrap(W.face + sign(o) * r); }
   }
   W.x = clamp(W.x, -23, 15.5); W.y = road(W.y); line();
 }
 /** What the hands want, told to the rules before they count: which way I am going decides which cut comes. */
 function hands() {
-  const [kx, kz] = keysIn(), i = F.in, m = F.me, T = W.T; i.mx = 0; i.way = ''; i.run = false; F.mark = T; if (!T) return; W.can = caught(false); const d = Math.hypot(W.vx, W.vy); if (!W.can) { i.run = d > JOG + .6; return; } if (!kx && !kz) return;
+  const [kx, kz] = keysIn(), i = F.in, m = F.me, T = W.T; i.mx = 0; i.way = ''; i.run = false; i.go = !!(kx || kz); F.mark = T; if (!T) return; W.can = caught(false); const d = Math.hypot(W.vx, W.vy); if (!W.can) { i.run = d > JOG + .6; return; } if (!kx && !kz) return;
   const th = aimTo(T), o = wrap((W.lock ? th : W.a) + Math.atan2(-kx, kz) - th), f = Math.cos(o), r = -sin(o), g = gapTo(T); /* seen from him, not from the eye */
   i.run = f > .8 && g > 2.3 && g < 5.4 && W.vx * Math.cos(th) + W.vy * sin(th) > 1.8; if (i.run && W.dash && g > 2.6) i.run = 2; else if (g > 4.6) i.run = false; if (!i.run) i.way = abs(r) > abs(f) * .8 ? r > 0 ? 'r' : 'l' : f > 0 ? 'f' : 'b';
 }
@@ -128,7 +134,7 @@ function meets(f, mv) { if (!third || f !== W.T) return true; const o = abs(f.of
 function legs(m) {
   me.flat = !W.on || !!W.roll; const f = Object.create(m), L = m.st === 'cut' && m.move.leap; f.up = L ? L * sin(PI * clamp((m.t - .05) / (m.move.hit[0] - .03))) : 0; const turned = wrap(W.face - m.th - (m.dir > 0 ? 0 : PI)); f.at = [W.x, W.y]; f.hip = 0;
   if (!W.on && m.st !== 'roll') { f.whole = true; f.hip = turned; const v = Math.hypot(W.vx, W.vy); if ((m.st === 'idle' || m.st === 'run') && v > .5) { f.st = 'run'; f.v = v * m.dir; } else if (m.st === 'run') f.st = 'idle'; return f; }
-  if (m.st === 'roll') { if (W.roll) f.hip = turned; } else if (m.st === 'run') f.st = 'idle'; return f; }
+  if (m.st === 'roll') { if (W.roll) f.hip = turned; } else if (m.st === 'idle' || m.st === 'run') { /* fixed on a man: the legs go where he goes, breast and eyes stay on the man */ const v = Math.hypot(W.vx, W.vy); f.st = 'idle'; if (v > .6) { const o = wrap(Math.atan2(W.vy, W.vx) - W.face), back = W.rev = abs(o) > (W.rev ? 1.45 : 1.80); f.st = 'run'; f.gaited = true; f.v = (back ? -v : v) * m.dir; f.hip = (back ? wrap(o - PI) : o) * .88; } } return f; }
 function his(f) { if (!third) return f; const o = Object.create(f); o.at = spot(f); o.up = f.up || 0; o.th = (f.th || 0) + (f.off || 0); o.lat = f.orb || 0; return o; }
 /** Who stands between the eye and me is seen through. */
 function thin(dt) {

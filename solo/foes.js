@@ -9,10 +9,17 @@ function spearQ(up, left = 0) { const u = up * D, l = left * D; return held([sin
 // Foot stances: [left, right] = [to his left, back, turned out deg]
 const SP_IDLE = [[.14, -.34, 4], [-.18, .38, -44]], SP_LUNGE = [[.13, -.50, 2], [-.19, .50, -50]], SP_WIDE = [[.20, -.40, 12], [-.22, .44, -48]];
 const KN_IDLE = [[.18, .30, 36], [-.18, -.32, -8]], KN_WIDE = [[.22, .46, 44], [-.18, -.48, -6]], KN_LEFT = [[.18, -.44, 6], [-.22, .44, -42]];
-/** Standing guards for each foe. */
+const SP_ST = [[.14, -.22, 6], [-.16, .22, -34]], KN_ST = [[.16, .14, 26], [-.16, -.17, -8]];
+const SP_REST = [[.14, .06, 12], [-.17, -.12, -20]], KN_REST = [[.19, .05, 14], [-.19, -.05, -16]];
+/** Relaxed combat guards for each foe. */
 export const FOE_STAND = {
-  spear: { yaw: -42, lean: 10, roll: -3, h: [-.22, -.02, .12], q: spearQ(16, -2), p: [0, .02, -.10], feet: SP_IDLE },
-  knight: { yaw: -28, lean: 8, roll: 2, h: [-.14, -.26, .24], q: held([-.28, -.46, .84], [-.1, -1, -.35]), p: [0, .01, -.08], feet: KN_IDLE },
+  spear: { yaw: -44, lean: 4, roll: -2, h: [-.19, -.02, .08], q: spearQ(5, -3), p: [0, .01, -.04], feet: SP_ST },
+  knight: { yaw: -22, lean: 4, roll: 1, h: [-.15, -.20, .14], q: held([-.18, -.92, .34], [0, 0, -1]), p: [0, 0, -.04], feet: KN_ST },
+};
+/** Non-combat resting stances before engagement. */
+export const FOE_REST = {
+  spear: { yaw: -14, lean: 2, roll: -2, h: [-.27, -.20, .07], q: held([-.12, -.06, .99], [0, -1, 0]), p: [.02, 0, -.02], feet: SP_REST, left: 'hang', hip: 4, nod: 4 },
+  knight: { yaw: -10, lean: 2, roll: 2, h: [-.27, -.06, -.08], q: held([-.38, -.58, -.72], [0, -1, 0]), p: [.02, 0, -.02], feet: KN_REST, left: 'hang', hip: 3, nod: 5 },
 };
 /** Directional deflections when they block a player cut. */
 export const FOE_FLICK = {
