@@ -1,0 +1,7 @@
+Magum, the sword master's road: what was made by others
+
+Movements: Universal Animation Library 1 and 2, Quaternius (CC0)
+Human base mesh: Blender Studio, Human Base Meshes (CC0)
+Surfaces of cloth, leather and ground: Poly Haven (CC0)
+Drawing in the browser: three.js r188 (MIT, see three.LICENSE)
+Pictures of the place: made with Blender 5.3
