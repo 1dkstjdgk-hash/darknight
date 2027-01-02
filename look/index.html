@@ -1,0 +1,9 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>마검 — 그림 비교</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#07090d;color:#cfd6df;font:16px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:3vh 3vw 6vh}
+main{max-width:1760px;margin:auto}h2{font-size:17px;font-weight:600;color:#e9edf2;margin:0 0 10px}section{margin-bottom:5vh}video,img{display:block;width:100%;border-radius:4px;background:#000}
+.slow{margin-top:12px;background:none;border:1px solid #3a4553;color:#cfd6df;font:inherit;padding:6px 16px;border-radius:4px;cursor:pointer}.slow:hover,.slow:focus-visible{border-color:#9fc4ea}
+</style></head><body><main>
+<section><h2>블렌더로 만든 칼 베기 3초</h2><video id="v" src="cut.mp4" poster="new.jpg" autoplay loop muted playsinline></video><button class="slow" id="b">천천히 보기</button></section>
+<section><h2>지금 게임과 나란히</h2><a href="pair.jpg"><img src="pair.jpg" alt="왼쪽은 지금 게임 화면, 오른쪽은 블렌더로 만든 화면"></a></section>
+</main><script>const v=document.getElementById('v'),b=document.getElementById('b');b.onclick=()=>{const s=v.playbackRate===1;v.playbackRate=s?.3:1;b.textContent=s?'원래 속도로 보기':'천천히 보기';v.play()}</script></body></html>
