@@ -1,6 +1,8 @@
 Magum, the sword master's road: what was made by others
 
 Movements: Universal Animation Library 1 and 2, Quaternius (CC0)
+Walking and running: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. (free for research and commercial projects)
+Clothes and armour of the four men: Grab3D, grab3d.com (CC0), put on our own bones and changed in Blender (hats, helm, masks, robe, sleeves, weapons are our own)
 Human base mesh: Blender Studio, Human Base Meshes (CC0)
 Surfaces of cloth, leather and ground: Poly Haven (CC0)
 Drawing in the browser: three.js r188 (MIT, see three.LICENSE)
